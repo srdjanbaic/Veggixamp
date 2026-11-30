@@ -1,0 +1,78 @@
+
+const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { pathToFileURL } = require('url');
+
+let playerWindow;
+
+function createPlayer() {
+    playerWindow = new BrowserWindow({
+        width: 680,
+        height: 450,
+        minWidth: 680,
+        minHeight: 450,
+        maxWidth: 680,
+        maxHeight: 450,
+        frame: false,
+        resizable: false,
+        autoHideMenuBar: true,
+        backgroundColor: '#29221e',
+        webPreferences: {
+            preload: path.join(__dirname, 'preload.js'),
+            contextIsolation: true,
+            nodeIntegration: false
+        }
+    });
+
+    playerWindow.loadFile(path.join(__dirname, 'src/index.html'));
+}
+
+app.whenReady().then(() => {
+    createPlayer();
+
+    ipcMain.on('window-minimize', () => {
+        if (playerWindow) playerWindow.minimize();
+    });
+
+    ipcMain.on('window-close', () => {
+        if (playerWindow) playerWindow.close();
+    });
+
+    ipcMain.handle('open-audio-files', async () => {
+        const result = await dialog.showOpenDialog(playerWindow, {
+            title: 'Add music to Veggixamp',
+            properties: ['openFile', 'multiSelections'],
+            filters: [{
+                name: 'Audio files',
+                extensions: [
+                    'mp3', 'wav', 'ogg', 'flac',
+                    'm4a', 'aac', 'opus', 'wma'
+                ]
+            }]
+        });
+
+        if (result.canceled) return [];
+
+        return result.filePaths.map(filePath => ({
+            path: filePath,
+            name: path.basename(filePath)
+        }));
+    });
+
+    ipcMain.handle('get-audio-url', async (event, filePath) => {
+        if (typeof filePath !== 'string' || !path.isAbsolute(filePath)) {
+            throw new Error('Invalid audio file path');
+        }
+
+        if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+            throw new Error('Audio file not found');
+        }
+
+        return pathToFileURL(filePath).href;
+    });
+});
+
+app.on('window-all-closed', () => {
+    app.quit();
+});

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+backups/
+backup-layout/
+backup-pre-layout/
+*.log
+.DS_Store
+Thumbs.db
+*.before-*
+*.backup
+*.backup*
+*.damaged

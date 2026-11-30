@@ -1,0 +1,56 @@
+
+{
+  "name": "veggixamp",
+  "productName": "Veggixamp Classic",
+  "version": "1.0.0",
+  "description": "Classic desktop music player inspired by Winamp",
+  "homepage": "https://github.com/veggixamp/veggixamp",
+  "author": {
+    "name": "Veggixamp",
+    "email": "srdjan.baic@outlook.com"
+  },
+  "desktopName": "veggixamp",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --check main.js && node --check preload.js && node --check src/js/player.js",
+    "dist": "electron-builder",
+    "dist:linux": "electron-builder --linux deb AppImage"
+  },
+  "keywords": [
+    "music-player",
+    "audio",
+    "electron",
+    "winamp"
+  ],
+  "license": "ISC",
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.veggixamp.classic",
+    "productName": "Veggixamp Classic",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "icon": "build/icons",
+      "category": "AudioVideo",
+      "maintainer": "Veggixamp <srdjan.baic@outlook.com>",
+      "target": [
+        "deb",
+        "AppImage"
+      ],
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
+    }
+  }
+}
+

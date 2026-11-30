@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Veggixamp Classic</title>
+    <link rel="stylesheet" href="css/player.css">
+</head>
+<body>
+
+<div class="player">
+
+    <div class="main-deck">
+
+        <div class="titlebar">
+            <div class="brand">VEGGIXAMP <span>CLASSIC</span></div>
+
+            <div class="window-buttons">
+                <button id="minimize">_</button>
+                <button id="close">X</button>
+            </div>
+        </div>
+
+        <div class="display">
+            <div class="track-info">
+                <span id="track-title">VEGGIXAMP CLASSIC</span>
+                <span id="track-time">00:00</span>
+            </div>
+
+            <div class="visualizer" id="visualizer">
+                <span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span>
+            </div>
+
+            <div class="status">READY TO PLAY</div>
+        </div>
+
+        <div class="seek-container">
+            <input type="range" id="seek" min="0" max="100" value="0">
+        </div>
+
+        <div class="controls">
+            <button id="previous">|◀</button>
+            <button id="play">▶</button>
+            <button id="pause">Ⅱ</button>
+            <button id="stop">■</button>
+            <button id="next">▶|</button>
+            <button id="open">OPEN</button>
+        </div>
+
+        <div class="bottom-bar">
+            <span>VEGGIXAMP v1.0</span>
+            <span id="volume-label">VOL 75%</span>
+            <input type="range" id="volume" min="0" max="100" value="75">
+        </div>
+
+        <div class="mode-controls">
+            <button id="shuffle">SHUFFLE: OFF</button>
+            <button id="repeat">REPEAT: OFF</button>
+        </div>
+
+    </div>
+
+    <div class="side-deck">
+
+        <div class="playlist">
+            <div class="playlist-header">
+                VEGGIXAMP PLAYLIST
+                <span id="playlist-count">0 TRACKS</span>
+            </div>
+
+            <div class="playlist-items" id="playlist-items">
+                <div class="empty-playlist">PLAYLIST IS EMPTY</div>
+            </div>
+        </div>
+
+        <div class="equalizer">
+            <div class="equalizer-header">
+                <span>5-BAND EQUALIZER</span>
+                <button id="eq-reset">RESET</button>
+            </div>
+
+            <div class="eq-bands">
+                <div class="eq-band">
+                    <input type="range" id="eq-60" min="-12" max="12" value="0" step="1">
+                    <span class="eq-value" id="eq-value-60">0</span>
+                    <label for="eq-60">60</label>
+                </div>
+
+                <div class="eq-band">
+                    <input type="range" id="eq-250" min="-12" max="12" value="0" step="1">
+                    <span class="eq-value" id="eq-value-250">0</span>
+                    <label for="eq-250">250</label>
+                </div>
+
+                <div class="eq-band">
+                    <input type="range" id="eq-1000" min="-12" max="12" value="0" step="1">
+                    <span class="eq-value" id="eq-value-1000">0</span>
+                    <label for="eq-1000">1K</label>
+                </div>
+
+                <div class="eq-band">
+                    <input type="range" id="eq-4000" min="-12" max="12" value="0" step="1">
+                    <span class="eq-value" id="eq-value-4000">0</span>
+                    <label for="eq-4000">4K</label>
+                </div>
+
+                <div class="eq-band">
+                    <input type="range" id="eq-12000" min="-12" max="12" value="0" step="1">
+                    <span class="eq-value" id="eq-value-12000">0</span>
+                    <label for="eq-12000">12K</label>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <audio id="audio"></audio>
+
+</div>
+
+<script src="js/player.js"></script>
+
+</body>
+</html>
