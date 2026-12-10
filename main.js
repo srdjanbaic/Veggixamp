@@ -40,6 +40,13 @@ app.whenReady().then(() => {
         if (playerWindow) playerWindow.close();
     });
 
+    ipcMain.on('set-track-title', (event, title) => {
+        if (!playerWindow || event.sender !== playerWindow.webContents) return;
+        if (typeof title !== 'string') return;
+
+        playerWindow.setTitle(title.slice(0, 256));
+    });
+
     ipcMain.handle('set-window-mode', (event, enabled) => {
         if (typeof enabled !== 'boolean' || !playerWindow) return false;
 
