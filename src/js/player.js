@@ -115,7 +115,7 @@ function initializeAudioSystem() {
         masterGain.connect(analyser);
         analyser.connect(audioContext.destination);
         frequencyData = new Uint8Array(analyser.frequencyBinCount);
-        applyMasterVolume();
+        // Saved settings are applied later by restoreState().
     } catch (error) {
         console.error('Audio system initialization error:', error);
         setStatus('AUDIO SYSTEM ERROR');
