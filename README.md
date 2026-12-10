@@ -1,4 +1,4 @@
-# Veggixamp Classic 1.1.1
+# Veggixamp Classic 1.1.2
 
 Veggixamp Classic is a classic Winamp-inspired Electron desktop music player for Linux.
 
@@ -30,19 +30,19 @@ https://github.com/srdjanbaic/Veggixamp/releases
 
 ### Debian / Ubuntu (.deb)
 
-Download `Veggixamp Classic-1.1.1-amd64.deb` and install it:
+Download `Veggixamp Classic-1.1.2-amd64.deb` and install it:
 
 ```bash
-sudo apt install ./Veggixamp\ Classic-1.1.1-amd64.deb
+sudo apt install ./Veggixamp\ Classic-1.1.2-amd64.deb
 ```
 
 ### AppImage
 
-Download `Veggixamp Classic-1.1.1-x86_64.AppImage`, then run:
+Download `Veggixamp Classic-1.1.2-x86_64.AppImage`, then run:
 
 ```bash
-chmod +x "Veggixamp Classic-1.1.1-x86_64.AppImage"
-./Veggixamp\ Classic-1.1.1-x86_64.AppImage
+chmod +x "Veggixamp Classic-1.1.2-x86_64.AppImage"
+./Veggixamp\ Classic-1.1.2-x86_64.AppImage
 ```
 
 On Debian 13, AppImage may require FUSE support:
