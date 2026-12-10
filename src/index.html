@@ -11,6 +11,7 @@
     <div class="main-deck">
         <div class="titlebar">
             <div class="brand">VEGGIXAMP <span>CLASSIC</span></div>
+            <button id="winamp-mode" class="winamp-mode-toggle" type="button" aria-pressed="false">WINAMP MODE: OFF</button>
             <div class="window-buttons">
                 <button id="minimize">_</button>
                 <button id="close">X</button>
@@ -51,7 +52,15 @@
         </div>
 
         <section class="info-panel">
-            <div class="info-heading">TRACK INFORMATION</div>
+            <div class="info-heading">
+    <span>TRACK INFORMATION</span>
+    <label class="audio-output-control" for="audio-output">
+        OUTPUT
+        <select id="audio-output" aria-label="Audio output device">
+            <option value="default">Default output</option>
+        </select>
+    </label>
+</div>
             <div class="info-main" id="info-track">No track selected</div>
             <div class="info-grid">
                 <div><span>FORMAT</span><b id="info-format">---</b></div>

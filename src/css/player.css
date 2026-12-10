@@ -553,3 +553,425 @@ input[type="range"] {
     font-size: 8px;
     line-height: 9px;
 }
+
+/* AUDIO OUTPUT SELECTOR */
+.info-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.audio-output-control {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: #c9ad96;
+    font-size: 8px;
+    white-space: nowrap;
+}
+
+.audio-output-control select {
+    width: 145px;
+    max-width: 145px;
+    height: 19px;
+    padding: 0 4px;
+    color: #f4dfcb;
+    background: #211812;
+    border: 1px solid #9a816d;
+    font-family: monospace;
+    font-size: 9px;
+}
+
+/* WINAMP MODE TOGGLE */
+.winamp-mode-toggle {
+    height: 17px;
+    margin-left: auto;
+    margin-right: 8px;
+    padding: 0 7px;
+    color: #f4dfcb;
+    background: linear-gradient(#77675b, #382e27);
+    border: 1px solid #b09b88;
+    font-family: monospace;
+    font-size: 8px;
+    font-weight: bold;
+    cursor: pointer;
+    -webkit-app-region: no-drag;
+}
+
+.winamp-mode-toggle:hover {
+    background: linear-gradient(#a18a76, #514034);
+}
+
+/* =========================================
+   VEGGIXAMP CLASSIC - WINAMP MODE
+========================================= */
+
+.player.winamp-mode {
+    width: 380px;
+    height: 820px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: linear-gradient(180deg, #526276, #182332 18%, #080e18 75%, #35445a);
+    border: 2px solid #8b9bad;
+    color: #dce6f0;
+    box-shadow:
+        inset 0 0 2px #fff,
+        inset 0 0 12px #000,
+        0 0 12px #000;
+    font-family: Arial, sans-serif;
+}
+
+.winamp-mode .main-deck {
+    flex: 0 0 360px;
+    width: 100%;
+    height: 360px;
+    min-height: 360px;
+    overflow: hidden;
+    background: linear-gradient(180deg, #53657b, #26364b 12%, #111c2c 75%, #40536b);
+    border-bottom: 2px solid #8294a8;
+}
+
+.winamp-mode .titlebar {
+    height: 25px;
+    padding: 0 6px;
+    background: linear-gradient(180deg, #9aabba, #52667d 48%, #26384e);
+    border-bottom: 1px solid #b4c3d1;
+}
+
+.winamp-mode .brand {
+    color: #07111e;
+    font-family: monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-shadow: 0 1px #c8d5e0;
+}
+
+.winamp-mode .brand span {
+    color: #e5edf5;
+}
+
+.winamp-mode .winamp-mode-toggle {
+    height: 18px;
+    padding: 0 5px;
+    margin-right: 6px;
+    color: #d9e8f5;
+    background: linear-gradient(#526d88, #17283d);
+    border: 1px solid #9aafc3;
+    font-size: 8px;
+}
+
+.winamp-mode .winamp-mode-toggle:hover {
+    background: linear-gradient(#7893ad, #344d68);
+}
+
+.winamp-mode .window-buttons button {
+    color: #f0f5fa;
+    background: linear-gradient(#8799ac, #30445b);
+    border: 1px solid #b4c3d1;
+    box-shadow: inset 0 0 3px #101b29;
+}
+
+.winamp-mode .display {
+    height: 73px;
+    margin: 6px;
+    padding: 6px;
+    background: linear-gradient(180deg, #07130e, #101e16);
+    border: 2px solid #60766c;
+    box-shadow: inset 0 0 10px #000;
+    color: #a8ff8c;
+}
+
+.winamp-mode .track-info {
+    color: #a8ff8c;
+    font-family: monospace;
+    font-size: 12px;
+    text-shadow: 0 0 5px #5bff39;
+}
+
+.winamp-mode .visualizer span {
+    background: #79ed65;
+    box-shadow: 0 0 5px #48e52c;
+}
+
+.winamp-mode .status {
+    color: #b3d9a7;
+    font-family: monospace;
+}
+
+.winamp-mode input[type="range"] {
+    accent-color: #78c9ff;
+}
+
+.winamp-mode .controls {
+    gap: 5px;
+    margin-top: 5px;
+}
+
+.winamp-mode .controls button {
+    height: 27px;
+    min-width: 36px;
+    color: #e2edf8;
+    background: linear-gradient(#879bb0, #425a73 48%, #1b2c40);
+    border: 1px solid #a9bbcc;
+    border-radius: 2px;
+    box-shadow: inset 0 1px 2px #d5e1ed;
+}
+
+.winamp-mode .controls button:active {
+    background: #17283a;
+    box-shadow: inset 0 0 5px #000;
+}
+
+.winamp-mode #open {
+    color: #a8ff8c;
+}
+
+.winamp-mode .bottom-bar {
+    color: #c5d6e7;
+}
+
+.winamp-mode .mode-controls {
+    gap: 7px;
+}
+
+.winamp-mode .mode-controls button {
+    color: #dce8f4;
+    background: linear-gradient(#536b84, #1d3046);
+    border: 1px solid #8fa5ba;
+    border-radius: 2px;
+}
+
+.winamp-mode .mode-controls button.active {
+    color: #a8ff8c;
+    background: linear-gradient(#365d43, #142c1c);
+}
+
+.winamp-mode .info-panel {
+    margin: 7px 8px 0;
+    padding: 6px 8px;
+    min-height: 112px;
+    background: linear-gradient(180deg, #34475d, #142337);
+    border: 1px solid #8298ad;
+    box-shadow: inset 0 0 7px #080f19;
+    color: #dce8f4;
+}
+
+.winamp-mode .info-heading {
+    color: #9ed4ff;
+    border-bottom-color: #647e98;
+}
+
+.winamp-mode .info-main {
+    color: #a8ff8c;
+}
+
+.winamp-mode .info-grid span {
+    color: #9eb2c7;
+}
+
+.winamp-mode .info-grid b {
+    color: #e1edf8;
+}
+
+.winamp-mode .info-footer {
+    color: #afc2d5;
+}
+
+.winamp-mode .audio-output-control {
+    color: #b8cde0;
+}
+
+.winamp-mode .audio-output-control select {
+    color: #dce8f4;
+    background: #101d2c;
+    border-color: #8298ad;
+}
+
+/* Donji panel: EQ iznad playliste */
+
+.winamp-mode .side-deck {
+    flex: 1 1 auto;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    padding: 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    border-left: 0;
+    border-top: 1px solid #8294a8;
+    background: linear-gradient(180deg, #26374c, #0d1725);
+}
+
+.winamp-mode .side-deck .equalizer {
+    order: 0;
+    flex: 0 0 145px;
+    width: 100%;
+    height: 145px;
+    padding: 7px 9px;
+    background: linear-gradient(180deg, #52667d, #1b2c40);
+    border: 1px solid #91a5b9;
+    box-shadow: inset 0 0 6px #0a111b;
+}
+
+.winamp-mode .equalizer-header {
+    color: #b5dcff;
+}
+
+.winamp-mode #eq-reset {
+    color: #e0ecf8;
+    background: linear-gradient(#627b94, #263c53);
+    border-color: #9aafc3;
+}
+
+.winamp-mode .eq-value {
+    color: #a8ff8c;
+}
+
+.winamp-mode .eq-band label {
+    color: #d2dfec;
+}
+
+.winamp-mode .side-deck .playlist {
+    order: 1;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    height: auto;
+    background: #080e17;
+    border: 2px solid #8298ad;
+    color: #dce8f4;
+}
+
+.winamp-mode .playlist-header {
+    flex: 0 0 22px;
+    height: 22px;
+    padding: 4px 6px;
+    color: #e5edf5;
+    background: linear-gradient(#71869b, #30445b);
+    font-family: monospace;
+    font-size: 10px;
+}
+
+.winamp-mode .playlist-manager {
+    background: #1a2a3d;
+    border-bottom: 1px solid #647e98;
+}
+
+.winamp-mode .playlist-manager select {
+    color: #dce8f4;
+    background: #0d1928;
+    border-color: #718ba5;
+}
+
+.winamp-mode .playlist-manager button {
+    color: #e0ecf8;
+    background: linear-gradient(#607a94, #263c53);
+    border-color: #91a7bd;
+}
+
+.winamp-mode .side-deck .playlist-items {
+    color: #a8ff8c;
+    font-size: 11px;
+    scrollbar-color: #607a94 #101a27;
+}
+
+.winamp-mode .playlist-track:hover {
+    background: #263c53;
+}
+
+.winamp-mode .playlist-track.active-track {
+    color: #ffffff;
+    background: #315b83;
+}
+
+.winamp-mode .remove-track {
+    color: #e0ecf8;
+    background: #263c53;
+    border-color: #718ba5;
+}
+
+.winamp-mode .remove-track:hover {
+    background: #8b3030;
+}
+
+.winamp-mode .playlist-dialog {
+    background: linear-gradient(#52667d, #17283d);
+    border-color: #a5b8ca;
+}
+
+.winamp-mode .dialog-title {
+    color: #b5dcff;
+}
+
+.winamp-mode .playlist-dialog input {
+    color: #e0ecf8;
+    background: #0d1928;
+    border-color: #8298ad;
+}
+
+.winamp-mode .dialog-actions button {
+    color: #e0ecf8;
+    background: linear-gradient(#607a94, #263c53);
+    border-color: #91a7bd;
+}
+
+
+/* =========================================
+   WINAMP MODE - AUDACIOUS STYLE LAYOUT
+========================================= */
+
+.player.winamp-mode {
+    width: 720px;
+    height: 500px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 145px;
+    gap: 5px;
+    padding: 5px;
+}
+
+/* Main Player - gore levo */
+.winamp-mode .main-deck {
+    grid-column: 1;
+    grid-row: 1;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    flex: none;
+    border-right: 1px solid #8294a8;
+    border-bottom: 0;
+}
+
+/* Omogućava da Playlist i Equalizer budu
+   zasebni elementi glavne CSS mreže */
+.winamp-mode .side-deck {
+    display: contents;
+}
+
+/* Playlist - desna strana, puna visina */
+.winamp-mode .side-deck .playlist {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    order: initial;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    margin: 0;
+}
+
+/* Equalizer - ispod Main Playera */
+.winamp-mode .side-deck .equalizer {
+    grid-column: 1;
+    grid-row: 2;
+    order: initial;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    flex: none;
+    margin: 0;
+}

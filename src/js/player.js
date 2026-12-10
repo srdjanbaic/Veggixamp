@@ -18,6 +18,8 @@ const shuffleButton = $('shuffle');
 const repeatButton = $('repeat');
 const resetEqButton = $('eq-reset');
 const playlistSelect = $('playlist-select');
+const audioOutputSelect = $('audio-output');
+const winampModeButton = $('winamp-mode');
 
 const eqFrequencies = [250, 1000, 4000, 12000];
 const eqControls = eqFrequencies.map(frequency => ({
@@ -35,6 +37,8 @@ let shuffleEnabled = false;
 let repeatMode = 'off';
 let currentLoadId = 0;
 let audioContext = null;
+let selectedAudioOutputId = 'default';
+let winampModeEnabled = false;
 let sourceNode = null;
 let analyser = null;
 let masterGain = null;
@@ -121,6 +125,84 @@ function initializeAudioSystem() {
         setStatus('AUDIO SYSTEM ERROR');
     }
 }
+async function loadAudioOutputDevices(preferredId = selectedAudioOutputId) {
+    if (!audioOutputSelect) return;
+
+    if (!navigator.mediaDevices?.enumerateDevices ||
+        !audioContext || typeof audioContext.setSinkId !== 'function') {
+        audioOutputSelect.innerHTML = '<option value="default">Selection unavailable</option>';
+        audioOutputSelect.disabled = true;
+        return;
+    }
+
+    try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const outputs = devices.filter(device => device.kind === 'audiooutput');
+
+        audioOutputSelect.innerHTML = '';
+
+        if (!outputs.length) {
+            audioOutputSelect.innerHTML = '<option value="default">No outputs found</option>';
+            audioOutputSelect.disabled = true;
+            return;
+        }
+
+        outputs.forEach((device, index) => {
+            const option = document.createElement('option');
+            option.value = device.deviceId || 'default';
+            option.textContent = device.label ||
+                (device.deviceId === 'default' ? 'Default output' : `Audio output ${index + 1}`);
+            audioOutputSelect.appendChild(option);
+        });
+
+        audioOutputSelect.disabled = false;
+
+        const defaultDevice = outputs.find(device => device.deviceId === 'default') || outputs[0];
+        const requestedDevice = outputs.find(device => device.deviceId === preferredId);
+        const target = requestedDevice || defaultDevice;
+
+        try {
+            await audioContext.setSinkId(target.deviceId || 'default');
+            selectedAudioOutputId = target.deviceId || 'default';
+            audioOutputSelect.value = selectedAudioOutputId;
+        } catch (error) {
+            console.error('Cannot select audio output:', error);
+
+            if (target !== defaultDevice) {
+                await audioContext.setSinkId(defaultDevice.deviceId || 'default');
+                selectedAudioOutputId = defaultDevice.deviceId || 'default';
+                audioOutputSelect.value = selectedAudioOutputId;
+            } else {
+                throw error;
+            }
+        }
+    } catch (error) {
+        console.error('Cannot enumerate audio outputs:', error);
+        audioOutputSelect.innerHTML = '<option value="default">Output unavailable</option>';
+        audioOutputSelect.disabled = true;
+    }
+}
+
+audioOutputSelect?.addEventListener('change', async () => {
+    const previousId = selectedAudioOutputId;
+    const requestedId = audioOutputSelect.value;
+
+    try {
+        await audioContext.setSinkId(requestedId);
+        selectedAudioOutputId = requestedId;
+        saveState();
+        console.log('Audio output changed:', requestedId);
+    } catch (error) {
+        console.error('Audio output change failed:', error);
+        audioOutputSelect.value = previousId;
+        setStatus('OUTPUT CHANGE FAILED');
+    }
+});
+
+navigator.mediaDevices?.addEventListener?.('devicechange', () => {
+    loadAudioOutputDevices(selectedAudioOutputId);
+});
+
 async function resumeAudioContext() {
     if (audioContext && audioContext.state === 'suspended') {
         try { await audioContext.resume(); } catch (error) { console.error(error); }
@@ -131,7 +213,9 @@ function saveState() {
     const state = {
         version: 2, playlists, activePlaylistId,
         volume: Number(volume.value), shuffle: shuffleEnabled, repeat: repeatMode,
-        equalizer: eqControls.map(control => Number(control.input.value))
+        equalizer: eqControls.map(control => Number(control.input.value)),
+        audioOutputDeviceId: selectedAudioOutputId,
+        winampMode: winampModeEnabled
     };
     try { localStorage.setItem('veggixamp-state', JSON.stringify(state)); }
     catch (error) { console.error('Cannot save player state:', error); }
@@ -177,6 +261,11 @@ function renderPlaylist() {
         });
     }
     updateInfo();
+
+    const activeItem = playlistItems.querySelector('.active-track');
+    if (activeItem) {
+        activeItem.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
 }
 function updateTime() {
     trackTime.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration)}`;
@@ -400,6 +489,33 @@ function animateVisualizer() {
 $('minimize').addEventListener('click', () => window.veggixamp.minimize());
 $('close').addEventListener('click', () => window.veggixamp.close());
 
+async function setWinampMode(enabled, persist = true) {
+    winampModeEnabled = enabled === true;
+
+    document.querySelector('.player')
+        .classList.toggle('winamp-mode', winampModeEnabled);
+
+    winampModeButton.textContent =
+        `WINAMP MODE: ${winampModeEnabled ? 'ON' : 'OFF'}`;
+
+    winampModeButton.setAttribute(
+        'aria-pressed',
+        String(winampModeEnabled)
+    );
+
+    try {
+        await window.veggixamp.setWindowMode(winampModeEnabled);
+    } catch (error) {
+        console.error('Cannot change window mode:', error);
+    }
+
+    if (persist) saveState();
+}
+
+winampModeButton.addEventListener('click', () => {
+    setWinampMode(!winampModeEnabled);
+});
+
 async function restoreState() {
     let saved;
     try { saved = JSON.parse(localStorage.getItem('veggixamp-state')); } catch (error) { console.error(error); }
@@ -437,6 +553,8 @@ async function restoreState() {
             if (Number.isFinite(value)) control.input.value = Math.max(-12, Math.min(12, value));
         });
     }
+    await setWinampMode(saved?.winampMode === true, false);
+    await loadAudioOutputDevices(saved?.audioOutputDeviceId || 'default');
     updateModeButtons(); updateEqualizer(); applyMasterVolume();
     renderPlaylistSelector(); renderPlaylist();
     if (currentIndex >= 0) { await loadTrack(currentIndex); setStatus('PLAYLIST RESTORED'); }

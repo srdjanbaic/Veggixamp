@@ -40,6 +40,24 @@ app.whenReady().then(() => {
         if (playerWindow) playerWindow.close();
     });
 
+    ipcMain.handle('set-window-mode', (event, enabled) => {
+        if (typeof enabled !== 'boolean' || !playerWindow) return false;
+
+        if (enabled) {
+            playerWindow.setMinimumSize(720, 500);
+            playerWindow.setMaximumSize(720, 500);
+            playerWindow.setResizable(false);
+            playerWindow.setSize(720, 500);
+        } else {
+            playerWindow.setMinimumSize(720, 340);
+            playerWindow.setMaximumSize(720, 340);
+            playerWindow.setResizable(false);
+            playerWindow.setSize(720, 340);
+        }
+
+        return true;
+    });
+
     ipcMain.handle('open-audio-files', async () => {
         const result = await dialog.showOpenDialog(playerWindow, {
             title: 'Add music to Veggixamp',
