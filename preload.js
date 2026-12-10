@@ -7,6 +7,9 @@ contextBridge.exposeInMainWorld('veggixamp', {
     setWindowMode: (enabled) =>
         ipcRenderer.invoke('set-window-mode', enabled === true),
 
+    setTrackTitle: (title) =>
+        ipcRenderer.send('set-track-title', String(title || '').slice(0, 256)),
+
     openAudioFiles: () =>
         ipcRenderer.invoke('open-audio-files'),
 

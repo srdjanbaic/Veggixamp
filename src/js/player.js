@@ -67,6 +67,16 @@ function fileFormat(name) {
     const match = String(name || '').match(/\.([^.]+)$/);
     return match ? match[1].toUpperCase() : 'UNKNOWN';
 }
+function updateWindowTrackTitle() {
+    const track = playlist[currentIndex];
+
+    const title = track
+        ? `${String(currentIndex + 1).padStart(2, '0')} – ${track.name}`
+        : 'Veggixamp Classic';
+
+    window.veggixamp.setTrackTitle(title);
+}
+
 function setStatus(value) {
     status.textContent = value;
     $('info-playback').textContent = value;
@@ -90,7 +100,7 @@ function initializeAudioSystem() {
     try {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         if (!AudioContextClass) throw new Error('Web Audio API is not supported');
-        audioContext = new AudioContextClass();
+        audioContext = new AudioContextClass({ latencyHint: 'playback' });
         sourceNode = audioContext.createMediaElementSource(audio);
         const settings = [
             { type: 'peaking', frequency: 250, Q: 1 },
@@ -261,6 +271,7 @@ function renderPlaylist() {
         });
     }
     updateInfo();
+    updateWindowTrackTitle();
 
     const activeItem = playlistItems.querySelector('.active-track');
     if (activeItem) {
