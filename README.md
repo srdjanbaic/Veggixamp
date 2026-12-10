@@ -1,65 +1,28 @@
-# Veggixamp Classic
+# Veggixamp Classic 1.1.0
 
-A classic Winamp-inspired desktop music player for Linux, built with HTML, CSS, JavaScript and Electron.
+Veggixamp Classic is an Electron desktop music player.
 
-## Features
+## Changes in 1.1.0
+- Added a track information panel with current track, file format, duration, playback status and active playlist.
+- Added playlist management: create, select, rename and delete playlists. Playlist data is saved locally and the number of playlists is not artificially limited.
+- Reworked the equalizer to provide a master-volume slider in the first position and four EQ bands (250 Hz, 1 kHz, 4 kHz and 12 kHz).
+- Preserved the existing single-playlist state by migrating it to the new Default playlist on first launch.
+- Window size updated to accommodate the expanded layout.
 
-- Classic two-panel player layout
-- Music playlist management
-- Audio playback controls
-- Equalizer
-- Audio visualization
-- Volume control
-- Track progress and duration display
-- Persistent player settings
-- Custom application icon
-- Debian DEB and Linux AppImage packages
-
-## Supported audio formats
-
-MP3, WAV, OGG, FLAC, M4A, AAC, OPUS and WMA.
-
-## Installation
-
-Download the latest release from the GitHub Releases page.
-
-### Debian / Ubuntu
-
-Download the DEB package and install it with:
-
-    sudo apt install ./Veggixamp-Classic-1.0.0-amd64.deb
-
-### Other Linux distributions
-
-Download the AppImage package and run:
-
-    chmod +x Veggixamp-Classic-1.0.0-x86_64.AppImage
-    ./Veggixamp-Classic-1.0.0-x86_64.AppImage
+## Requirements
+- Debian/Linux desktop
+- Node.js compatible with the installed Electron version
+- npm
 
 ## Development
+```bash
+npm install
+npm start
+```
 
-Requirements: Node.js and npm.
+## Build Linux packages
+```bash
+npm run dist:linux
+```
 
-Install dependencies:
-
-    npm install
-
-Run the application:
-
-    npm start
-
-Check JavaScript syntax:
-
-    npm test
-
-Build Linux packages:
-
-    npm run dist:linux
-
-## Technology
-
-- HTML
-- CSS
-- JavaScript
-- Electron
-- electron-builder
+The audio metadata panel reports information available to the browser audio element (file extension and duration). Bitrate, codec profile and channel layout are not reliably exposed by the current playback API, so they are not guessed.

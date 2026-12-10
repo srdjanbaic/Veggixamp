@@ -8,12 +8,13 @@ let playerWindow;
 
 function createPlayer() {
     playerWindow = new BrowserWindow({
-        width: 680,
-        height: 450,
-        minWidth: 680,
-        minHeight: 450,
-        maxWidth: 680,
-        maxHeight: 450,
+        icon: path.join(__dirname, 'build/icons/256x256.png'),
+        width: 720,
+        height: 500,
+        minWidth: 720,
+        minHeight: 500,
+        maxWidth: 720,
+        maxHeight: 500,
         frame: false,
         resizable: false,
         autoHideMenuBar: true,

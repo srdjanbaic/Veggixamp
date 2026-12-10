@@ -1,10 +1,9 @@
-
 {
   "name": "veggixamp",
   "productName": "Veggixamp Classic",
-  "version": "1.0.0",
+  "version": "1.1.1",
   "description": "Classic desktop music player inspired by Winamp",
-  "homepage": "https://github.com/veggixamp/veggixamp",
+  "homepage": "https://github.com/srdjanbaic/Veggixamp",
   "author": {
     "name": "Veggixamp",
     "email": "srdjan.baic@outlook.com"
@@ -39,7 +38,8 @@
       "main.js",
       "preload.js",
       "src/**/*",
-      "package.json"
+      "package.json",
+      "build/icons/**/*"
     ],
     "linux": {
       "icon": "build/icons",
@@ -53,4 +53,3 @@
     }
   }
 }
-
