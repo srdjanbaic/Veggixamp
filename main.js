@@ -1,7 +1,7 @@
 
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
-const fs = require('fs');
+const fs = require('fs/promises');
 const { pathToFileURL } = require('url');
 
 let playerWindow;
@@ -73,7 +73,7 @@ app.whenReady().then(() => {
                 name: 'Audio files',
                 extensions: [
                     'mp3', 'wav', 'ogg', 'flac',
-                    'm4a', 'aac', 'opus', 'wma'
+                    'm4a', 'aac', 'opus'
                 ]
             }]
         });
@@ -86,16 +86,30 @@ app.whenReady().then(() => {
         }));
     });
 
-    ipcMain.handle('get-audio-url', async (event, filePath) => {
-        if (typeof filePath !== 'string' || !path.isAbsolute(filePath)) {
-            throw new Error('Invalid audio file path');
-        }
+    ipcMain.handle('get-app-version', () => app.getVersion());
 
-        if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
-            throw new Error('Audio file not found');
-        }
+    ipcMain.handle('get-audio-file', async (event, filePath) => {
+        if (typeof filePath !== 'string' || !path.isAbsolute(filePath)) return null;
 
-        return pathToFileURL(filePath).href;
+        try {
+            const info = await fs.stat(filePath);
+            if (!info.isFile()) return null;
+            return { url: pathToFileURL(filePath).href, size: info.size };
+        } catch {
+            return null;
+        }
+    });
+
+    // Vraća putanje koje trenutno nisu dostupne (npr. isključen USB disk).
+    ipcMain.handle('find-missing-files', async (event, filePaths) => {
+        if (!Array.isArray(filePaths)) return [];
+
+        const missing = [];
+        for (const filePath of filePaths) {
+            if (typeof filePath !== 'string') continue;
+            try { await fs.access(filePath); } catch { missing.push(filePath); }
+        }
+        return missing;
     });
 });
 

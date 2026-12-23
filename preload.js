@@ -13,6 +13,12 @@ contextBridge.exposeInMainWorld('veggixamp', {
     openAudioFiles: () =>
         ipcRenderer.invoke('open-audio-files'),
 
-    getAudioUrl: (filePath) =>
-        ipcRenderer.invoke('get-audio-url', filePath)
+    getAudioFile: (filePath) =>
+        ipcRenderer.invoke('get-audio-file', filePath),
+
+    findMissingFiles: (filePaths) =>
+        ipcRenderer.invoke('find-missing-files', filePaths),
+
+    getVersion: () =>
+        ipcRenderer.invoke('get-app-version')
 });

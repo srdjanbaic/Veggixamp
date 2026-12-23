@@ -1,7 +1,7 @@
 {
   "name": "veggixamp",
   "productName": "Veggixamp Classic",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Classic desktop music player inspired by Winamp",
   "homepage": "https://github.com/srdjanbaic/Veggixamp",
   "author": {
@@ -12,7 +12,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --check main.js && node --check preload.js && node --check src/js/player.js",
+    "test": "node --check main.js && node --check preload.js && node --check src/js/player.js && node --test test/*.test.js",
     "dist": "electron-builder",
     "dist:linux": "electron-builder --linux deb AppImage"
   },
@@ -22,7 +22,7 @@
     "electron",
     "winamp"
   ],
-  "license": "ISC",
+  "license": "MIT",
   "devDependencies": {
     "electron": "^45.5.0",
     "electron-builder": "^26.0.0"

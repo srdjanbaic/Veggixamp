@@ -303,6 +303,17 @@ input[type="range"] {
     cursor: pointer;
 }
 
+.playlist-track {
+    content-visibility: auto;
+    contain-intrinsic-height: auto 20px;
+}
+
+/* Fajl trenutno nije dostupan, ali ostaje u playlisti. */
+.playlist-track.missing-track .track-name {
+    opacity: .45;
+    text-decoration: line-through;
+}
+
 .playlist-track:hover {
     background: #493324;
 }
@@ -441,6 +452,11 @@ input[type="range"] {
     background: linear-gradient(#66564a, #2d231d);
     border: 1px solid #c0a58e;
     box-shadow: 0 5px 20px #000;
+}
+.dialog-text {
+    color: #f4dfcb;
+    font: 11px monospace;
+    overflow-wrap: anywhere;
 }
 .dialog-title {
     margin-bottom: 10px;

@@ -31,7 +31,7 @@
             <div class="status">READY TO PLAY</div>
         </div>
         <div class="seek-container">
-            <input type="range" id="seek" min="0" max="100" value="0">
+            <input type="range" id="seek" min="0" max="1000" value="0">
         </div>
         <div class="controls">
             <button id="previous">|◀</button>
@@ -42,7 +42,7 @@
             <button id="open">OPEN</button>
         </div>
         <div class="bottom-bar">
-            <span>VEGGIXAMP v1.2.1</span>
+            <span id="app-version">VEGGIXAMP</span>
             <span id="volume-label">VOL 75%</span>
             <input type="range" id="volume" min="0" max="100" value="75">
         </div>
@@ -126,6 +126,7 @@
     <div class="playlist-modal" id="playlist-modal" aria-hidden="true">
         <div class="playlist-dialog">
             <div class="dialog-title" id="playlist-dialog-title">NEW PLAYLIST</div>
+            <div class="dialog-text" id="playlist-dialog-text" hidden></div>
             <input id="playlist-name-input" type="text" maxlength="40" placeholder="Playlist name">
             <div class="dialog-actions">
                 <button id="playlist-cancel">CANCEL</button>
@@ -135,6 +136,7 @@
     </div>
     <audio id="audio"></audio>
 </div>
+<script src="js/lib.js"></script>
 <script src="js/player.js"></script>
 </body>
 </html>
