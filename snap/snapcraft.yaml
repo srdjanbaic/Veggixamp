@@ -32,7 +32,7 @@ apps:
   veggixamp:
     # Snap already isolates the app; Chromium's own sandbox cannot run inside it.
     # X11 is required for moving and snapping the separate windows.
-    command: app/veggixamp --no-sandbox --ozone-platform=x11
+    command: app/launch
     extensions: [gnome]
     environment:
       DISABLE_WAYLAND: "1"
@@ -62,3 +62,5 @@ parts:
       mkdir -p "$CRAFT_PART_INSTALL/app"
       cp -a dist/linux-unpacked/. "$CRAFT_PART_INSTALL/app/"
       rm -f "$CRAFT_PART_INSTALL/app/chrome-sandbox"
+      printf '%s\n' '#!/bin/sh' 'exec "$SNAP/app/veggixamp" --no-sandbox --ozone-platform=x11 "$@"' > "$CRAFT_PART_INSTALL/app/launch"
+      chmod 755 "$CRAFT_PART_INSTALL/app/launch"
