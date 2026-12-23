@@ -11,10 +11,13 @@
     <div class="main-deck">
         <div class="titlebar">
             <div class="brand">VEGGIXAMP <span>CLASSIC</span></div>
+            <div class="wa-mini-bar"><b id="wa-mini-time">00:00</b><span id="wa-mini"></span></div>
             <button id="winamp-mode" class="winamp-mode-toggle" type="button" aria-pressed="false">WINAMP MODE: OFF</button>
             <div class="window-buttons">
-                <button id="minimize">_</button>
-                <button id="close">X</button>
+                <button id="wa-menu" class="wa-only" title="Options and skins">≡</button>
+                <button id="minimize" title="Minimize">_</button>
+                <button class="wa-only wa-shade" data-shade="main" title="Compact view">▴</button>
+                <button id="close" title="Close">X</button>
             </div>
         </div>
         <div class="display">
@@ -39,7 +42,8 @@
         <div class="wa-meta wa-only">
             <span><b id="wa-kbps">---</b> KBPS</span>
             <span><b id="wa-format">---</b></span>
-            <span><b id="wa-position">0/0</b> TRACK</span>
+            <span><b id="wa-khz">--</b> KHZ</span>
+            <span><b id="wa-channels">---</b></span>
         </div>
         <div class="seek-container">
             <input type="range" id="seek" min="0" max="1000" value="0">
@@ -91,6 +95,10 @@
             <div class="playlist-header">
                 <span>VEGGIXAMP PLAYLIST</span>
                 <span id="playlist-count">0 TRACKS</span>
+                <div class="panel-buttons wa-only">
+                    <button class="wa-shade" data-shade="playlist" title="Compact view">▴</button>
+                    <button data-hide="playlist" title="Hide playlist">X</button>
+                </div>
             </div>
             <div class="playlist-manager">
                 <select id="playlist-select" aria-label="Select playlist"></select>
@@ -102,15 +110,28 @@
                 <div class="empty-playlist">PLAYLIST IS EMPTY</div>
             </div>
             <div class="wa-footer wa-only" id="wa-footer">
-                <button id="wa-add" title="Add files (L)">ADD</button>
-                <button id="wa-remove" title="Remove selected track (Delete)">REM</button>
+                <button data-menu="add">ADD</button>
+                <button data-menu="remove">REM</button>
+                <button data-menu="select">SEL</button>
+                <button data-menu="misc">MISC</button>
+                <button data-menu="list">LIST</button>
+                <span class="wa-resize" title="Drag to resize"></span>
             </div>
         </div>
         <div class="equalizer">
             <div class="equalizer-header">
-                <span class="normal-only">MASTER VOLUME + 4-BAND EQ</span>
+                <span class="normal-only">VOLUME + EQ</span>
                 <span class="wa-only">EQUALIZER</span>
+                <div class="panel-buttons wa-only">
+                    <button class="wa-shade" data-shade="equalizer" title="Compact view">▴</button>
+                    <button data-hide="equalizer" title="Hide equalizer">X</button>
+                </div>
+            </div>
+            <div class="eq-tools">
+                <button id="eq-on" title="Equalizer on / off">ON</button>
+                <button id="eq-presets">PRESETS</button>
                 <button id="eq-reset">RESET</button>
+                <canvas id="eq-curve" class="wa-only" width="226" height="20"></canvas>
             </div>
             <div class="eq-bands">
                 <div class="eq-band normal-only">
@@ -118,25 +139,60 @@
                     <span class="eq-value" id="eq-value-master">75%</span>
                     <label for="eq-master">VOL</label>
                 </div>
-                <div class="eq-band">
-                    <input type="range" id="eq-250" min="-12" max="12" value="0" step="1">
-                    <span class="eq-value" id="eq-value-250">0</span>
-                    <label for="eq-250">250</label>
+                <div class="eq-band eq-preamp">
+                    <input type="range" id="eq-preamp" min="-12" max="12" value="0" step="1" title="Preamp (double-click: 0)">
+                    <span class="eq-value" id="eq-value-preamp">0</span>
+                    <label for="eq-preamp">PRE</label>
                 </div>
                 <div class="eq-band">
-                    <input type="range" id="eq-1000" min="-12" max="12" value="0" step="1">
+                    <input type="range" id="eq-60" min="-12" max="12" value="0" step="1" title="60 Hz (double-click: 0)">
+                    <span class="eq-value" id="eq-value-60">0</span>
+                    <label for="eq-60">60</label>
+                </div>
+                <div class="eq-band">
+                    <input type="range" id="eq-170" min="-12" max="12" value="0" step="1" title="170 Hz (double-click: 0)">
+                    <span class="eq-value" id="eq-value-170">0</span>
+                    <label for="eq-170">170</label>
+                </div>
+                <div class="eq-band">
+                    <input type="range" id="eq-310" min="-12" max="12" value="0" step="1" title="310 Hz (double-click: 0)">
+                    <span class="eq-value" id="eq-value-310">0</span>
+                    <label for="eq-310">310</label>
+                </div>
+                <div class="eq-band">
+                    <input type="range" id="eq-600" min="-12" max="12" value="0" step="1" title="600 Hz (double-click: 0)">
+                    <span class="eq-value" id="eq-value-600">0</span>
+                    <label for="eq-600">600</label>
+                </div>
+                <div class="eq-band">
+                    <input type="range" id="eq-1000" min="-12" max="12" value="0" step="1" title="1K Hz (double-click: 0)">
                     <span class="eq-value" id="eq-value-1000">0</span>
                     <label for="eq-1000">1K</label>
                 </div>
                 <div class="eq-band">
-                    <input type="range" id="eq-4000" min="-12" max="12" value="0" step="1">
-                    <span class="eq-value" id="eq-value-4000">0</span>
-                    <label for="eq-4000">4K</label>
+                    <input type="range" id="eq-3000" min="-12" max="12" value="0" step="1" title="3K Hz (double-click: 0)">
+                    <span class="eq-value" id="eq-value-3000">0</span>
+                    <label for="eq-3000">3K</label>
                 </div>
                 <div class="eq-band">
-                    <input type="range" id="eq-12000" min="-12" max="12" value="0" step="1">
+                    <input type="range" id="eq-6000" min="-12" max="12" value="0" step="1" title="6K Hz (double-click: 0)">
+                    <span class="eq-value" id="eq-value-6000">0</span>
+                    <label for="eq-6000">6K</label>
+                </div>
+                <div class="eq-band">
+                    <input type="range" id="eq-12000" min="-12" max="12" value="0" step="1" title="12K Hz (double-click: 0)">
                     <span class="eq-value" id="eq-value-12000">0</span>
                     <label for="eq-12000">12K</label>
+                </div>
+                <div class="eq-band">
+                    <input type="range" id="eq-14000" min="-12" max="12" value="0" step="1" title="14K Hz (double-click: 0)">
+                    <span class="eq-value" id="eq-value-14000">0</span>
+                    <label for="eq-14000">14K</label>
+                </div>
+                <div class="eq-band">
+                    <input type="range" id="eq-16000" min="-12" max="12" value="0" step="1" title="16K Hz (double-click: 0)">
+                    <span class="eq-value" id="eq-value-16000">0</span>
+                    <label for="eq-16000">16K</label>
                 </div>
             </div>
         </div>
@@ -158,5 +214,10 @@
 <script src="js/lib.js"></script>
 <script src="js/winamp-display.js"></script>
 <script src="js/player.js"></script>
+<script src="js/equalizer.js"></script>
+<script src="js/playlist-tools.js"></script>
+<script src="js/skin.js"></script>
+<script src="js/windows.js"></script>
+<script src="js/start.js"></script>
 </body>
 </html>

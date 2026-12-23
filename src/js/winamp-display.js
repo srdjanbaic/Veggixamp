@@ -75,59 +75,72 @@ window.WinampDisplay = (() => {
         };
     }
 
+    const levels = new Array(BAR_COUNT).fill(0);
+    const peaks = new Array(BAR_COUNT).fill(0);
+    const speeds = new Array(BAR_COUNT).fill(0);
+    let previousTime = 0;
+
+    // Visine traka (0-1) i vrhovi koji ubrzano padaju; dele ih oba izgleda.
+    function updateSpectrum(data, ranges, now) {
+        const elapsed = Math.min(0.1, (now - previousTime) / 1000);
+        previousTime = now;
+        let active = false;
+        for (let i = 0; i < BAR_COUNT; i++) {
+            const [start, end] = ranges[i];
+            let level = 0;
+            for (let j = start; j < end; j++) level = Math.max(level, data[j]);
+            // Donji deo skale je uglavnom šum, pa se ne prikazuje.
+            level = Math.max(0, (level - 50) / 205);
+            levels[i] = Math.max(level, levels[i] - elapsed * 2.5);
+            if (levels[i] >= peaks[i]) { peaks[i] = levels[i]; speeds[i] = -0.15; }
+            else {
+                speeds[i] += elapsed * 0.9;
+                peaks[i] = Math.max(0, peaks[i] - Math.max(0, speeds[i]) * elapsed);
+            }
+            if (levels[i] > 0 || peaks[i] > 0) active = true;
+        }
+        return { levels, peaks, active };
+    }
+
     function createVisualizer(canvas) {
         const { context, width, height } = prepare(canvas);
-        const levels = new Array(BAR_COUNT).fill(0);
-        const peaks = new Array(BAR_COUNT).fill(0);
-        const speeds = new Array(BAR_COUNT).fill(0);
         const colors = Array.from({ length: ROWS }, (_, row) => `hsl(${110 - 110 * Math.max(0, row - 2) / (ROWS - 3)}, 85%, 55%)`);
         const pitch = (width + 2) / BAR_COUNT;
         const barWidth = Math.floor(pitch - 2);
-        let previousTime = 0;
-        let idle = false;
+        let idle = '';
 
         return {
-            draw(data, ranges, now) {
-                const elapsed = Math.min(0.1, (now - previousTime) / 1000);
-                previousTime = now;
-                let active = false;
-
-                for (let i = 0; i < BAR_COUNT; i++) {
-                    const [start, end] = ranges[i];
-                    let level = 0;
-                    for (let j = start; j < end; j++) level = Math.max(level, data[j]);
-                    // Donji deo skale je uglavnom šum, pa se ne prikazuje.
-                    level = Math.max(0, (level - 50) / 205);
-                    levels[i] = Math.max(level, levels[i] - elapsed * 2.5);
-
-                    if (levels[i] >= peaks[i]) { peaks[i] = levels[i]; speeds[i] = -0.15; }
-                    else {
-                        speeds[i] += elapsed * 0.9;
-                        peaks[i] = Math.max(0, peaks[i] - Math.max(0, speeds[i]) * elapsed);
-                    }
-                    if (levels[i] > 0 || peaks[i] > 0) active = true;
-                }
-
+            draw({ mode, spectrum, wave }) {
                 // Kada nema zvuka, prazan ekran se crta samo jednom.
-                if (!active && idle) return;
-                idle = !active;
-
+                if (!spectrum.active && idle === mode) return;
+                idle = spectrum.active ? '' : mode;
                 context.clearRect(0, 0, width, height);
+                if (mode === 'off') return;
+                if (mode === 'wave') {
+                    context.strokeStyle = LIT;
+                    context.beginPath();
+                    for (let x = 0; x < width; x++) {
+                        const y = height / 2 + (wave[Math.floor(x * 1024 / width)] - 128) / 128 * height / 2;
+                        if (x) context.lineTo(x, y); else context.moveTo(x, y);
+                    }
+                    context.stroke();
+                    return;
+                }
                 for (let i = 0; i < BAR_COUNT; i++) {
                     const x = Math.round(i * pitch);
-                    const lit = Math.round(levels[i] * ROWS);
+                    const lit = Math.round(spectrum.levels[i] * ROWS);
                     for (let row = 0; row < lit; row++) {
                         context.fillStyle = colors[row];
                         context.fillRect(x, height - 2 - row * 3, barWidth, 2);
                     }
-                    if (peaks[i] > 0.03) {
+                    if (spectrum.peaks[i] > 0.03) {
                         context.fillStyle = '#dce6f0';
-                        context.fillRect(x, Math.max(0, height - 2 - peaks[i] * ROWS * 3), barWidth, 1);
+                        context.fillRect(x, Math.max(0, height - 2 - spectrum.peaks[i] * ROWS * 3), barWidth, 1);
                     }
                 }
             }
         };
     }
 
-    return { BAR_COUNT, createClock, createVisualizer };
+    return { BAR_COUNT, createClock, createVisualizer, updateSpectrum };
 })();
