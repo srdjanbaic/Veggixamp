@@ -521,6 +521,8 @@ input[type="range"] {
 
 .side-deck .equalizer { position: relative; }
 .eq-tools {
+    /* Iznad naslova, koji zauzima celu širinu i inače hvata klikove. */
+    z-index: 2;
     position: absolute;
     top: 7px;
     right: 7px;
