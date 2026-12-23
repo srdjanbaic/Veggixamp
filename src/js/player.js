@@ -1,5 +1,8 @@
+const { formatTime, fileFormat, displayName, bandRanges, migrateEqualizer, EQ_FREQUENCIES, ShuffleOrder } = window.VeggixLib;
 const audio = document.getElementById('audio');
-const $ = id => document.getElementById(id);
+// Paneli se sele u druge prozore, pa se elementi pamte dok su još na okupu.
+const elementsById = new Map([...document.querySelectorAll('[id]')].map(element => [element.id, element]));
+const $ = id => elementsById.get(id);
 
 const playButton = $('play');
 const pauseButton = $('pause');
@@ -16,13 +19,17 @@ const playlistItems = $('playlist-items');
 const playlistCount = $('playlist-count');
 const shuffleButton = $('shuffle');
 const repeatButton = $('repeat');
-const resetEqButton = $('eq-reset');
 const playlistSelect = $('playlist-select');
 const audioOutputSelect = $('audio-output');
 const winampModeButton = $('winamp-mode');
+const audioOutputControl = document.querySelector('.audio-output-control');
+const balance = $('balance');
+const marquee = $('wa-marquee');
+const winampClock = WinampDisplay.createClock($('wa-time'));
+const winampVisualizer = WinampDisplay.createVisualizer($('wa-visualizer'));
+const visualizerBars = [...document.querySelectorAll('.visualizer span')];
 
-const eqFrequencies = [250, 1000, 4000, 12000];
-const eqControls = eqFrequencies.map(frequency => ({
+const eqControls = EQ_FREQUENCIES.map(frequency => ({
     frequency,
     input: $(`eq-${frequency}`),
     label: $(`eq-value-${frequency}`)
@@ -38,6 +45,7 @@ let repeatMode = 'off';
 let currentLoadId = 0;
 let audioContext = null;
 let selectedAudioOutputId = 'default';
+let activeAudioOutputId = 'default';
 let winampModeEnabled = false;
 let sourceNode = null;
 let analyser = null;
@@ -45,6 +53,34 @@ let masterGain = null;
 let equalizerFilters = [];
 let frequencyData = null;
 let modalMode = 'new';
+let preGain = null;
+let probeFilters = [];
+let pendingIndex = null;
+let playbackState = 'READY';
+let playbackConfirmed = false;
+let messageTimer = null;
+let saveTimer = null;
+let visualizerRanges = [];
+let winampRanges = [];
+let balanceSplitter = null;
+let balanceLeft = null;
+let balanceRight = null;
+let showRemaining = false;
+let currentFileSize = 0;
+let marqueeText = '';
+let messageText = '';
+let equalizerOn = true;
+let limiter = null;
+let visualizerMode = 'bars';
+let waveData = null;
+let metadataRun = 0;
+let selectionAnchor = null;
+const selectedTracks = new Set();
+const trackRows = new Map();
+const panels = { equalizer: true, playlist: true };
+const shaded = { main: false, equalizer: false, playlist: false };
+const shuffleOrder = new ShuffleOrder();
+const missingPaths = new Set();
 
 function makeId() {
     return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
@@ -57,44 +93,116 @@ function syncActivePlaylist() {
     active.tracks = playlist;
     active.currentIndex = currentIndex;
 }
-function formatTime(seconds) {
-    if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
-    const min = Math.floor(seconds / 60);
-    const sec = Math.floor(seconds % 60);
-    return `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
-}
-function fileFormat(name) {
-    const match = String(name || '').match(/\.([^.]+)$/);
-    return match ? match[1].toUpperCase() : 'UNKNOWN';
-}
 function updateWindowTrackTitle() {
     const track = playlist[currentIndex];
 
     const title = track
-        ? `${String(currentIndex + 1).padStart(2, '0')} – ${track.name}`
+        ? `${String(currentIndex + 1).padStart(2, '0')} – ${displayName(track)}`
         : 'Veggixamp Classic';
 
     window.veggixamp.setTrackTitle(title);
+    if (!navigator.mediaSession) return;
+    navigator.mediaSession.metadata = track ? new MediaMetadata({
+        title: track.title || displayName(track), artist: track.artist || '', album: activePlaylist().name
+    }) : null;
 }
 
-function setStatus(value) {
-    status.textContent = value;
-    $('info-playback').textContent = value;
-    $('info-summary').textContent = value === 'PLAYING'
-        ? 'Audio is currently playing.'
-        : value === 'PAUSED' ? 'Playback is paused.'
-        : value === 'PLAYLIST EMPTY' ? 'Add audio files with OPEN to begin.'
-        : value;
+const stateDescriptions = {
+    PLAYING: 'Audio is currently playing.',
+    PAUSED: 'Playback is paused.'
+};
+
+// Stvarno stanje reprodukcije. Menja se samo kada se menja i zvuk.
+function setPlayback(state) {
+    playbackState = state;
+    $('info-playback').textContent = state;
+    if (!messageTimer) showPlaybackState();
+    $('wa-state').textContent = { PLAYING: '▶', PAUSED: 'Ⅱ' }[state] || '■';
+}
+function showPlaybackState() {
+    status.textContent = playbackState === 'READY' ? 'READY TO PLAY' : playbackState;
+    if (stateDescriptions[playbackState]) $('info-summary').textContent = stateDescriptions[playbackState];
+    else updateSummary();
+}
+// Kratko obaveštenje; posle njega se vraća prikaz stanja.
+function showMessage(text, duration = 2500) {
+    clearTimeout(messageTimer);
+    messageText = text;
+    updateMarquee();
+    status.textContent = text;
+    $('info-summary').textContent = text;
+    messageTimer = setTimeout(() => {
+        messageTimer = null;
+        messageText = '';
+        updateMarquee();
+        showPlaybackState();
+    }, duration);
+}
+// Tekst koji se vidi u displeju; obaveštenja privremeno zamenjuju naziv.
+function displayText() {
+    const track = playlist[currentIndex];
+    const duration = Number.isFinite(audio.duration) ? ` (${formatTime(audio.duration)})` : '';
+    return messageText || (track ? `${currentIndex + 1}. ${displayName(track)}${duration}` : 'VEGGIXAMP CLASSIC');
+}
+// Dugačak naziv klizi.
+function updateMarquee() {
+    const text = displayText();
+    if (text === marqueeText || !winampModeEnabled) return;
+    marqueeText = text;
+    $('wa-mini').textContent = text;
+
+    const content = marquee.firstElementChild;
+    content.getAnimations().forEach(animation => animation.cancel());
+    content.textContent = text;
+    if (content.offsetWidth <= marquee.clientWidth - 10) return;
+    content.textContent = `${text}  ***  `;
+    const distance = content.offsetWidth;
+    content.textContent += content.textContent;
+    content.animate(
+        [{ transform: 'translateX(0)' }, { transform: `translateX(-${distance}px)` }],
+        { duration: distance / 35 * 1000, iterations: Infinity, delay: 1500 }
+    );
+}
+// Bitrate iz tagova, a ako ga nema, prosek izračunat iz veličine fajla.
+function currentKbps() {
+    const track = playlist[currentIndex];
+    if (!track) return 0;
+    if (track.kbps) return track.kbps;
+    return currentFileSize && Number.isFinite(audio.duration) && audio.duration > 0
+        ? Math.round(currentFileSize * 8 / audio.duration / 1000) : 0;
+}
+function updateWinampInfo() {
+    const track = playlist[currentIndex];
+    $('wa-kbps').textContent = currentKbps() || '---';
+    $('wa-khz').textContent = track?.khz || '--';
+    $('wa-channels').textContent = !track?.channels ? '---' : track.channels === 1 ? 'MONO' : 'STEREO';
+    $('wa-format').textContent = track ? fileFormat(track.name) : '---';
+    updateMarquee();
+}
+function drawWinampClock(now) {
+    const remaining = showRemaining && Number.isFinite(audio.duration);
+    const seconds = remaining ? Math.ceil(audio.duration - audio.currentTime) : audio.currentTime;
+    const visible = playbackState !== 'PAUSED' || now % 1000 < 600;
+    winampClock.draw(seconds, remaining, visible);
+    if (shaded.main) $('wa-mini-time').textContent = `${remaining ? '-' : ''}${formatTime(seconds)}`;
+}
+$('wa-time').addEventListener('click', () => {
+    showRemaining = !showRemaining;
+    saveState();
+});
+function updateSummary() {
+    $('info-summary').textContent = playlist.length
+        ? `${playlist.length} track(s) in this playlist`
+        : 'Add audio files with OPEN to begin.';
 }
 function updateInfo() {
     const track = playlist[currentIndex];
-    $('info-track').textContent = track ? track.name : 'No track selected';
+    $('info-track').textContent = track ? displayName(track) : 'No track selected';
     $('info-format').textContent = track ? fileFormat(track.name) : '---';
     $('info-duration').textContent = formatTime(audio.duration);
     $('info-playlist').textContent = activePlaylist().name;
-    $('info-summary').textContent = track
-        ? `${playlist.length} track(s) in this playlist`
-        : 'Add audio files with OPEN to begin.';
+    if (!messageTimer) showPlaybackState();
+    updateWinampInfo();
 }
 function initializeAudioSystem() {
     try {
@@ -102,12 +210,11 @@ function initializeAudioSystem() {
         if (!AudioContextClass) throw new Error('Web Audio API is not supported');
         audioContext = new AudioContextClass({ latencyHint: 'playback' });
         sourceNode = audioContext.createMediaElementSource(audio);
-        const settings = [
-            { type: 'peaking', frequency: 250, Q: 1 },
-            { type: 'peaking', frequency: 1000, Q: 1 },
-            { type: 'peaking', frequency: 4000, Q: 1 },
-            { type: 'highshelf', frequency: 12000 }
-        ];
+        // Krajnji opsezi su police, a između su zvona.
+        const settings = EQ_FREQUENCIES.map((frequency, index) => ({
+            type: index === 0 ? 'lowshelf' : index === EQ_FREQUENCIES.length - 1 ? 'highshelf' : 'peaking',
+            frequency, Q: 1.2
+        }));
         equalizerFilters = settings.map(setting => {
             const filter = audioContext.createBiquadFilter();
             filter.type = setting.type;
@@ -116,24 +223,62 @@ function initializeAudioSystem() {
             filter.gain.value = 0;
             return filter;
         });
+        // Kopije filtera služe samo za računanje ukupnog pojačanja ekvilajzera.
+        const probeContext = new OfflineAudioContext(1, 1, audioContext.sampleRate);
+        probeFilters = settings.map(setting => {
+            const filter = probeContext.createBiquadFilter();
+            filter.type = setting.type;
+            filter.frequency.value = setting.frequency;
+            if (setting.Q) filter.Q.value = setting.Q;
+            return filter;
+        });
+        preGain = audioContext.createGain();
         masterGain = audioContext.createGain();
         analyser = audioContext.createAnalyser();
-        analyser.fftSize = 256;
+        analyser.fftSize = 2048;
         analyser.smoothingTimeConstant = 0.8;
 
-        sourceNode.connect(equalizerFilters[0]);
+        sourceNode.connect(preGain);
+        preGain.connect(equalizerFilters[0]);
         for (let i = 0; i < equalizerFilters.length - 1; i++) {
             equalizerFilters[i].connect(equalizerFilters[i + 1]);
         }
-        equalizerFilters[equalizerFilters.length - 1].connect(masterGain);
-        masterGain.connect(analyser);
-        analyser.connect(audioContext.destination);
+        const equalizerOutput = equalizerFilters[equalizerFilters.length - 1];
+        equalizerOutput.connect(masterGain);
+        // Balans: mono se prvo širi na dva kanala, pa svaki ima svoje pojačanje.
+        masterGain.channelCount = 2;
+        masterGain.channelCountMode = 'explicit';
+        balanceSplitter = audioContext.createChannelSplitter(2);
+        balanceLeft = audioContext.createGain();
+        balanceRight = audioContext.createGain();
+        const balanceMerger = audioContext.createChannelMerger(2);
+        masterGain.connect(balanceSplitter);
+        balanceSplitter.connect(balanceLeft, 0).connect(balanceMerger, 0, 0);
+        balanceSplitter.connect(balanceRight, 1).connect(balanceMerger, 0, 1);
+        balanceMerger.connect(audioContext.destination);
+        // Limiter se uključuje samo kada PREAMP pojačava zvuk (vidi equalizer.js).
+        limiter = audioContext.createDynamicsCompressor();
+        limiter.threshold.value = -3;
+        limiter.knee.value = 0;
+        limiter.ratio.value = 20;
+        limiter.attack.value = 0.001;
+        limiter.release.value = 0.1;
+        limiter.output = balanceMerger;
+        // Vizualizator se napaja pre jačine zvuka, pa ne zavisi od nje.
+        equalizerOutput.connect(analyser);
         frequencyData = new Uint8Array(analyser.frequencyBinCount);
+        waveData = new Uint8Array(analyser.fftSize);
+        winampRanges = bandRanges(WinampDisplay.BAR_COUNT, frequencyData.length, audioContext.sampleRate);
+        visualizerRanges = bandRanges(visualizerBars.length, frequencyData.length, audioContext.sampleRate);
         // Saved settings are applied later by restoreState().
     } catch (error) {
         console.error('Audio system initialization error:', error);
-        setStatus('AUDIO SYSTEM ERROR');
+        showMessage('AUDIO SYSTEM ERROR', 10000);
     }
+}
+// Podrazumevani uređaj se u Web Audio API-ju označava praznim ID-jem.
+function setAudioSink(deviceId) {
+    return audioContext.setSinkId(deviceId === 'default' ? '' : deviceId);
 }
 async function loadAudioOutputDevices(preferredId = selectedAudioOutputId) {
     if (!audioOutputSelect) return;
@@ -172,16 +317,18 @@ async function loadAudioOutputDevices(preferredId = selectedAudioOutputId) {
         const target = requestedDevice || defaultDevice;
 
         try {
-            await audioContext.setSinkId(target.deviceId || 'default');
-            selectedAudioOutputId = target.deviceId || 'default';
-            audioOutputSelect.value = selectedAudioOutputId;
+            await setAudioSink(target.deviceId || 'default');
+            // Sačuvani izbor ostaje zapamćen i kada uređaj trenutno nije priključen.
+            selectedAudioOutputId = preferredId;
+            activeAudioOutputId = target.deviceId || 'default';
+            audioOutputSelect.value = activeAudioOutputId;
         } catch (error) {
             console.error('Cannot select audio output:', error);
 
             if (target !== defaultDevice) {
-                await audioContext.setSinkId(defaultDevice.deviceId || 'default');
-                selectedAudioOutputId = defaultDevice.deviceId || 'default';
-                audioOutputSelect.value = selectedAudioOutputId;
+                await setAudioSink(defaultDevice.deviceId || 'default');
+                activeAudioOutputId = defaultDevice.deviceId || 'default';
+                audioOutputSelect.value = activeAudioOutputId;
             } else {
                 throw error;
             }
@@ -194,18 +341,17 @@ async function loadAudioOutputDevices(preferredId = selectedAudioOutputId) {
 }
 
 audioOutputSelect?.addEventListener('change', async () => {
-    const previousId = selectedAudioOutputId;
     const requestedId = audioOutputSelect.value;
 
     try {
-        await audioContext.setSinkId(requestedId);
+        await setAudioSink(requestedId);
         selectedAudioOutputId = requestedId;
         saveState();
-        console.log('Audio output changed:', requestedId);
+        activeAudioOutputId = requestedId;
     } catch (error) {
         console.error('Audio output change failed:', error);
-        audioOutputSelect.value = previousId;
-        setStatus('OUTPUT CHANGE FAILED');
+        audioOutputSelect.value = activeAudioOutputId;
+        showMessage('OUTPUT CHANGE FAILED');
     }
 });
 
@@ -218,14 +364,32 @@ async function resumeAudioContext() {
         try { await audioContext.resume(); } catch (error) { console.error(error); }
     }
 }
+// Klizači okidaju mnogo događaja, pa se snima tek kada se smire.
+function saveStateSoon() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveState, 300);
+}
+window.addEventListener('pagehide', () => { if (saveTimer) saveState(); });
 function saveState() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
     syncActivePlaylist();
     const state = {
-        version: 2, playlists, activePlaylistId,
+        version: 3, playlists, activePlaylistId,
         volume: Number(volume.value), shuffle: shuffleEnabled, repeat: repeatMode,
         equalizer: eqControls.map(control => Number(control.input.value)),
         audioOutputDeviceId: selectedAudioOutputId,
-        winampMode: winampModeEnabled
+        winampMode: winampModeEnabled,
+        balance: Number(balance.value),
+        showRemaining,
+        winampPanels: { ...panels },
+        shaded: { ...shaded },
+        equalizerOn,
+        preamp: Number($('eq-preamp').value),
+        userPresets,
+        visualizerMode,
+        alwaysOnTop,
+        skin: skinSettings
     };
     try { localStorage.setItem('veggixamp-state', JSON.stringify(state)); }
     catch (error) { console.error('Cannot save player state:', error); }
@@ -241,56 +405,159 @@ function renderPlaylistSelector() {
     playlistSelect.value = activePlaylistId;
     $('playlist-delete').disabled = playlists.length <= 1;
 }
+function updatePlaylistCount() {
+    const known = playlist.reduce((sum, track) => sum + (track.duration || 0), 0);
+    const time = known ? ` / ${formatLongTime(known)}` : '';
+    playlistCount.textContent = `${playlist.length} TRACK${playlist.length === 1 ? '' : 'S'}${time}`;
+}
+function formatLongTime(seconds) {
+    const total = Math.round(seconds);
+    const hours = Math.floor(total / 3600);
+    return hours ? `${hours}:${formatTime(total % 3600)}` : formatTime(total);
+}
+function fillRow(row, track, index) {
+    const title = displayName(track);
+    row.children[0].textContent = `${String(index + 1).padStart(2, '0')}. ${title}`;
+    row.children[0].title = title;
+    row.children[1].textContent = track.duration ? formatTime(Math.round(track.duration)) : '';
+}
 function renderPlaylist() {
-    playlistItems.innerHTML = '';
-    playlistCount.textContent = `${playlist.length} TRACK${playlist.length === 1 ? '' : 'S'}`;
+    const scroll = playlistItems.scrollTop;
+    const owner = playlistItems.ownerDocument;
+    playlistItems.textContent = '';
+    trackRows.clear();
+    updatePlaylistCount();
     if (!playlist.length) {
-        const empty = document.createElement('div');
+        const empty = owner.createElement('div');
         empty.className = 'empty-playlist';
         empty.textContent = 'PLAYLIST IS EMPTY';
         playlistItems.appendChild(empty);
     } else {
+        const fragment = owner.createDocumentFragment();
         playlist.forEach((track, index) => {
-            const item = document.createElement('div');
-            item.className = `playlist-track${index === currentIndex ? ' active-track' : ''}`;
-            const name = document.createElement('span');
+            const item = owner.createElement('div');
+            item.className = 'playlist-track';
+            item.classList.toggle('active-track', index === currentIndex);
+            item.classList.toggle('missing-track', missingPaths.has(track.path));
+            item.classList.toggle('selected-track', selectedTracks.has(track));
+            const name = owner.createElement('span');
             name.className = 'track-name';
-            name.textContent = `${String(index + 1).padStart(2, '0')}. ${track.name}`;
-            name.title = track.name;
-            name.addEventListener('dblclick', () => playTrack(index));
-            const remove = document.createElement('button');
+            const time = owner.createElement('span');
+            time.className = 'track-time';
+            const remove = owner.createElement('button');
             remove.className = 'remove-track';
             remove.textContent = 'X';
             remove.title = 'Remove track';
-            remove.addEventListener('click', event => {
-                event.stopPropagation();
-                removeTrack(index);
-            });
-            item.append(name, remove);
-            playlistItems.appendChild(item);
+            item.append(name, time, remove);
+            fillRow(item, track, index);
+            trackRows.set(track, item);
+            fragment.appendChild(item);
         });
+        playlistItems.appendChild(fragment);
+        playlistItems.scrollTop = scroll;
     }
     updateInfo();
     updateWindowTrackTitle();
-
-    const activeItem = playlistItems.querySelector('.active-track');
-    if (activeItem) {
-        activeItem.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+function rowIndex(event) {
+    const row = event.target.closest('.playlist-track');
+    return row ? [...playlistItems.children].indexOf(row) : -1;
+}
+playlistItems.addEventListener('dblclick', event => {
+    if (event.target.closest('.remove-track')) return;
+    const index = rowIndex(event);
+    if (index !== -1) playTrack(index);
+});
+playlistItems.addEventListener('click', event => {
+    const index = rowIndex(event);
+    if (event.target.closest('.remove-track')) removeTracks([playlist[index]]);
+    else if (index !== -1) selectTrack(index, event);
+    else selectTracks([]);
+});
+function selectTracks(tracks) {
+    selectedTracks.forEach(track => trackRows.get(track)?.classList.remove('selected-track'));
+    selectedTracks.clear();
+    tracks.forEach(track => {
+        selectedTracks.add(track);
+        trackRows.get(track)?.classList.add('selected-track');
+    });
+}
+// Ctrl dodaje pojedinačno, Shift bira raspon.
+function selectTrack(index, { ctrlKey = false, shiftKey = false } = {}) {
+    const track = playlist[index];
+    const anchor = playlist.indexOf(selectionAnchor);
+    if (shiftKey && anchor !== -1) {
+        selectTracks(playlist.slice(Math.min(anchor, index), Math.max(anchor, index) + 1));
+        return;
     }
+    selectionAnchor = track;
+    if (!ctrlKey) selectTracks([track]);
+    else if (selectedTracks.has(track)) selectTracks([...selectedTracks].filter(item => item !== track));
+    else selectTracks([...selectedTracks, track]);
+}
+function removeSelectedTracks() {
+    if (!selectedTracks.size) { showMessage('SELECT A TRACK FIRST'); return; }
+    const last = playlist.findLastIndex(track => selectedTracks.has(track));
+    const next = playlist[last + 1] || playlist.findLast(track => !selectedTracks.has(track));
+    removeTracks([...selectedTracks]);
+    if (next) {
+        selectionAnchor = next;
+        selectTracks([next]);
+        trackRows.get(next)?.scrollIntoView({ block: 'nearest' });
+    }
+}
+function scrollToActiveTrack() {
+    trackRows.get(playlist[currentIndex])?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+// Promena pesme menja samo oznake, bez ponovnog iscrtavanja cele liste.
+function updateActiveTrack() {
+    playlistItems.querySelector('.active-track')?.classList.remove('active-track');
+    trackRows.get(playlist[currentIndex])?.classList.add('active-track');
+    updateInfo();
+    updateWindowTrackTitle();
+    scrollToActiveTrack();
+}
+function updateMissingTracks() {
+    trackRows.forEach((row, track) => row.classList.toggle('missing-track', missingPaths.has(track.path)));
+}
+async function checkMissingFiles(tracks) {
+    const missing = await window.veggixamp.findMissingFiles(tracks.map(track => track.path));
+    tracks.forEach(track => missingPaths.delete(track.path));
+    missing.forEach(path => missingPaths.add(path));
+    updateMissingTracks();
+}
+// Tagovi se čitaju u pozadini, u manjim grupama, samo za pesme koje ih još nemaju.
+async function loadMetadata() {
+    const run = ++metadataRun;
+    const tracks = playlist;
+    const waiting = tracks.filter(track => !track.scanned && !missingPaths.has(track.path));
+    for (let i = 0; i < waiting.length; i += 20) {
+        const batch = waiting.slice(i, i + 20);
+        const results = await window.veggixamp.readMetadata(batch.map(track => track.path));
+        batch.forEach((track, k) => {
+            track.scanned = true;
+            Object.entries(results[k] || {}).forEach(([key, value]) => { if (value !== undefined) track[key] = value; });
+        });
+        if (run !== metadataRun) return;
+        const positions = new Map(tracks.map((track, index) => [track, index]));
+        batch.forEach(track => {
+            const row = trackRows.get(track);
+            if (row) fillRow(row, track, positions.get(track));
+        });
+        if (batch.includes(tracks[currentIndex])) {
+            trackTitle.textContent = displayName(tracks[currentIndex]);
+            updateInfo();
+            updateWindowTrackTitle();
+        }
+        updatePlaylistCount();
+    }
+    if (waiting.length) saveState();
 }
 function updateTime() {
     trackTime.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration)}`;
     seek.value = Number.isFinite(audio.duration) && audio.duration > 0
-        ? (audio.currentTime / audio.duration) * 100 : 0;
+        ? (audio.currentTime / audio.duration) * 1000 : 0;
     $('info-duration').textContent = formatTime(audio.duration);
-}
-function updateEqualizer() {
-    eqControls.forEach((control, index) => {
-        const value = Number(control.input.value);
-        if (equalizerFilters[index]) equalizerFilters[index].gain.setTargetAtTime(value, audioContext.currentTime, 0.015);
-        control.label.textContent = value > 0 ? `+${value}` : String(value);
-    });
-    saveState();
 }
 function applyMasterVolume() {
     const value = Math.max(0, Math.min(100, Number(masterEq.value)));
@@ -302,7 +569,7 @@ function applyMasterVolume() {
     }
     $('volume-label').textContent = `VOL ${value}%`;
     $('eq-value-master').textContent = `${value}%`;
-    saveState();
+    saveStateSoon();
 }
 masterEq.addEventListener('input', applyMasterVolume);
 volume.addEventListener('input', () => {
@@ -314,11 +581,23 @@ volume.addEventListener('wheel', event => {
     masterEq.value = Math.max(0, Math.min(100, Number(masterEq.value) + (event.deltaY < 0 ? 2 : -2)));
     applyMasterVolume();
 }, { passive: false });
-eqControls.forEach(control => control.input.addEventListener('input', updateEqualizer));
-resetEqButton.addEventListener('click', () => {
-    eqControls.forEach(control => control.input.value = 0);
-    updateEqualizer();
-    setStatus('EQUALIZER RESET');
+// Balans postoji samo u Winamp Mode-u, pa je u Normal Mode-u zvuk uvek u sredini.
+function applyBalance() {
+    if (!balanceLeft) return;
+    const value = winampModeEnabled ? Number(balance.value) / 100 : 0;
+    balanceLeft.gain.setTargetAtTime(1 - Math.max(0, value), audioContext.currentTime, 0.015);
+    balanceRight.gain.setTargetAtTime(1 + Math.min(0, value), audioContext.currentTime, 0.015);
+}
+balance.addEventListener('input', () => {
+    if (Math.abs(balance.value) < 8) balance.value = 0;
+    const value = Number(balance.value);
+    applyBalance();
+    showMessage(value ? `BALANCE: ${Math.abs(value)}% ${value < 0 ? 'LEFT' : 'RIGHT'}` : 'BALANCE: CENTER', 1200);
+    saveStateSoon();
+});
+balance.addEventListener('dblclick', () => {
+    balance.value = 0;
+    balance.dispatchEvent(new Event('input'));
 });
 function updateModeButtons() {
     shuffleButton.textContent = `SHUFFLE: ${shuffleEnabled ? 'ON' : 'OFF'}`;
@@ -329,126 +608,324 @@ function updateModeButtons() {
 }
 shuffleButton.addEventListener('click', () => {
     shuffleEnabled = !shuffleEnabled; updateModeButtons(); saveState();
-    setStatus(shuffleEnabled ? 'SHUFFLE ENABLED' : 'SHUFFLE DISABLED');
+    shuffleOrder.reset(playlist, playlist[currentIndex]);
+    showMessage(shuffleEnabled ? 'SHUFFLE ENABLED' : 'SHUFFLE DISABLED');
 });
 repeatButton.addEventListener('click', () => {
     repeatMode = repeatMode === 'off' ? 'all' : repeatMode === 'all' ? 'one' : 'off';
-    updateModeButtons(); saveState(); setStatus(`REPEAT ${repeatMode.toUpperCase()}`);
+    updateModeButtons(); saveState(); showMessage(`REPEAT ${repeatMode.toUpperCase()}`);
 });
-async function loadTrack(index) {
-    if (index < 0 || index >= playlist.length) return false;
+// Vraća 'ok', 'failed' ili 'cancelled' (ako je u međuvremenu zatražena druga pesma).
+async function loadTrack(index, remember = true) {
+    if (index < 0 || index >= playlist.length) return 'failed';
     const loadId = ++currentLoadId;
     const track = playlist[index];
+    pendingIndex = index;
+
+    let file = null;
+    try { file = await window.veggixamp.getAudioFile(track.path); }
+    catch (error) { console.error(error); }
+
+    const position = playlist.indexOf(track);
+    if (loadId !== currentLoadId || position === -1) return 'cancelled';
+    pendingIndex = null;
+
+    if (!file) {
+        missingPaths.add(track.path);
+        updateMissingTracks();
+        showMessage('FILE NOT FOUND', 4000);
+        return 'failed';
+    }
+    if (missingPaths.delete(track.path)) updateMissingTracks();
+
+    const previous = playlist[currentIndex];
+    if (remember && previous && previous !== track) shuffleOrder.remember(previous);
+    shuffleOrder.markPlayed(track);
+    currentFileSize = file.size;
+    currentIndex = position;
+    playbackConfirmed = false;
+    setPlayback('STOPPED');
+    audio.pause(); audio.src = file.url; audio.load();
+    trackTitle.textContent = displayName(track);
+    trackTitle.title = track.name;
+    trackTime.textContent = '00:00 / 00:00'; seek.value = 0;
+    updateActiveTrack(); saveState();
+    return 'ok';
+}
+async function startPlayback() {
+    const loadId = currentLoadId;
+    await resumeAudioContext();
+    if (loadId !== currentLoadId) return 'cancelled';
     try {
-        const url = await window.veggixamp.getAudioUrl(track.path);
-        if (loadId !== currentLoadId) return false;
-        currentIndex = index;
-        audio.pause(); audio.src = url; audio.load();
-        trackTitle.textContent = track.name.substring(0, 32);
-        trackTime.textContent = '00:00 / 00:00'; seek.value = 0;
-        setStatus('TRACK LOADED');
-        renderPlaylist(); saveState();
-        return true;
+        await audio.play();
+        return 'ok';
     } catch (error) {
-        if (loadId === currentLoadId) { setStatus('FILE NOT FOUND'); console.error(error); }
-        return false;
+        // STOP, PAUSE ili nova pesma prekidaju play(); to nije greška.
+        if (error.name === 'AbortError' || loadId !== currentLoadId) return 'cancelled';
+        console.error(error);
+        setPlayback('STOPPED');
+        showMessage('CANNOT PLAY THIS FILE', 4000);
+        return 'failed';
     }
 }
-async function playTrack(index) {
-    if (!await loadTrack(index)) return;
-    await resumeAudioContext();
-    try { await audio.play(); setStatus('PLAYING'); }
-    catch (error) { setStatus('PLAYBACK ERROR'); console.error(error); }
+async function playTrack(index, remember = true) {
+    const result = await loadTrack(index, remember);
+    return result === 'ok' ? startPlayback() : result;
+}
+async function playOrSkip(index) {
+    if (await playTrack(index) === 'failed') await playNext(true, index);
+}
+function clearLoadedTrack() {
+    ++currentLoadId;
+    pendingIndex = null;
+    playbackConfirmed = false;
+    setPlayback('STOPPED');
+    audio.pause(); audio.removeAttribute('src'); audio.load();
+    trackTitle.textContent = 'VEGGIXAMP CLASSIC';
+    trackTitle.title = '';
+    trackTime.textContent = '00:00 / 00:00'; seek.value = 0;
 }
 function addTracks(files) {
-    if (!files?.length) return;
+    if (!files?.length) return [];
     const start = playlist.length;
-    files.forEach(file => playlist.push({ path: file.path, name: file.name }));
-    renderPlaylist(); saveState(); setStatus(`${files.length} TRACK(S) ADDED`);
+    const added = files.map(({ path, name, title, duration }) => ({ path, name, title, duration }));
+    added.forEach(track => playlist.push(track));
+    shuffleOrder.add(added);
+    renderPlaylist(); saveState(); showMessage(`${files.length} TRACK(S) ADDED`);
     if (currentIndex === -1) loadTrack(start);
+    checkMissingFiles(playlist).then(loadMetadata).catch(console.error);
+    return added;
 }
-function removeTrack(index) {
-    if (index < 0 || index >= playlist.length) return;
-    const wasCurrent = index === currentIndex;
-    if (wasCurrent) {
-        ++currentLoadId; audio.pause(); audio.removeAttribute('src'); audio.load();
-        currentIndex = -1; trackTitle.textContent = 'VEGGIXAMP CLASSIC';
-        trackTime.textContent = '00:00 / 00:00'; seek.value = 0;
-    }
-    playlist.splice(index, 1);
-    if (index < currentIndex) currentIndex--;
-    if (!playlist.length) { currentIndex = -1; setStatus('PLAYLIST EMPTY'); }
-    else if (wasCurrent) loadTrack(Math.min(index, playlist.length - 1));
+function removeTracks(tracks) {
+    const removed = new Set(tracks);
+    if (!removed.size) return;
+    const current = playlist[currentIndex];
+    const wasCurrent = removed.has(current);
+    const wasPlaying = wasCurrent && !audio.paused;
+    const next = wasCurrent
+        ? playlist.slice(currentIndex).find(track => !removed.has(track)) || playlist.findLast(track => !removed.has(track))
+        : null;
+    if (wasCurrent) clearLoadedTrack();
+    const kept = playlist.filter(track => !removed.has(track));
+    removed.forEach(track => { shuffleOrder.remove(track); selectedTracks.delete(track); });
+    pendingIndex = null;
+    currentIndex = -1;
+    playlist.length = 0;
+    kept.forEach(track => playlist.push(track));
+    currentIndex = wasCurrent ? -1 : playlist.indexOf(current);
     renderPlaylist(); saveState();
+    if (!playlist.length) showMessage('PLAYLIST EMPTY');
+    else if (next) {
+        const index = playlist.indexOf(next);
+        if (wasPlaying) playOrSkip(index); else loadTrack(index);
+    }
 }
 openButton.addEventListener('click', async () => {
     try { addTracks(await window.veggixamp.openAudioFiles()); }
-    catch (error) { setStatus('OPEN ERROR'); console.error(error); }
+    catch (error) { showMessage('OPEN ERROR'); console.error(error); }
 });
 playButton.addEventListener('click', async () => {
     if (!playlist.length) { openButton.click(); return; }
-    if (currentIndex === -1 || !audio.src) { await playTrack(Math.max(0, currentIndex)); return; }
-    await resumeAudioContext();
-    try { await audio.play(); setStatus('PLAYING'); }
-    catch (error) { setStatus('PLAYBACK ERROR'); console.error(error); }
+    const index = Math.max(0, currentIndex);
+    if (currentIndex === -1 || !audio.src) await playOrSkip(index);
+    else if (await startPlayback() === 'failed') await playNext(true, index);
 });
-pauseButton.addEventListener('click', () => { audio.pause(); setStatus('PAUSED'); });
-stopButton.addEventListener('click', () => { audio.pause(); audio.currentTime = 0; seek.value = 0; setStatus('STOPPED'); });
-function getNextIndex() {
+pauseButton.addEventListener('click', () => {
+    if (playbackState === 'PLAYING') audio.pause();
+    else if (playbackState === 'PAUSED') startPlayback();
+});
+stopButton.addEventListener('click', () => {
+    ++currentLoadId; pendingIndex = null;
+    if (!audio.src) return;
+    setPlayback('STOPPED');
+    audio.pause(); audio.currentTime = 0; seek.value = 0;
+});
+function getNextIndex(from) {
     if (!playlist.length) return -1;
     if (shuffleEnabled && playlist.length > 1) {
-        let next;
-        do { next = Math.floor(Math.random() * playlist.length); } while (next === currentIndex);
-        return next;
+        let track = shuffleOrder.next();
+        if (!track && repeatMode === 'all') {
+            shuffleOrder.refill(playlist, playlist[from]);
+            track = shuffleOrder.next();
+        }
+        return track ? playlist.indexOf(track) : -1;
     }
-    if (currentIndex < playlist.length - 1) return currentIndex + 1;
+    if (from < playlist.length - 1) return from + 1;
     return repeatMode === 'all' ? 0 : -1;
 }
-nextButton.addEventListener('click', () => { const next = getNextIndex(); if (next !== -1) playTrack(next); });
-previousButton.addEventListener('click', () => {
-    if (!playlist.length || currentIndex === -1) return;
-    if (currentIndex > 0) playTrack(currentIndex - 1);
-    else if (repeatMode === 'all') playTrack(playlist.length - 1);
-    else audio.currentTime = 0;
-});
+function getPreviousIndex(from) {
+    if (shuffleEnabled) {
+        const track = shuffleOrder.previous(playlist[from]);
+        return track ? playlist.indexOf(track) : -1;
+    }
+    if (from > 0) return from - 1;
+    return repeatMode === 'all' ? playlist.length - 1 : -1;
+}
+// Pušta sledeću dostupnu pesmu i preskače one koje ne mogu da se otvore.
+async function playNext(automatic = false, from = pendingIndex ?? currentIndex) {
+    for (let attempt = 0; attempt < playlist.length; attempt++) {
+        const next = getNextIndex(from);
+        if (next === -1) break;
+        if (await playTrack(next) !== 'failed') return;
+        from = next;
+    }
+    if (shuffleEnabled) shuffleOrder.refill(playlist, playlist[currentIndex]);
+    if (automatic) { setPlayback('STOPPED'); seek.value = 0; }
+    showMessage(automatic ? 'PLAYLIST FINISHED' : 'END OF PLAYLIST');
+}
+async function playPrevious() {
+    let from = pendingIndex ?? currentIndex;
+    if (from === -1) return;
+    for (let attempt = 0; attempt < playlist.length; attempt++) {
+        const previous = getPreviousIndex(from);
+        if (previous === -1) break;
+        if (await playTrack(previous, false) !== 'failed') return;
+        from = previous;
+    }
+    if (audio.src) audio.currentTime = 0;
+}
+nextButton.addEventListener('click', () => playNext());
+previousButton.addEventListener('click', playPrevious);
 audio.addEventListener('ended', () => {
-    if (repeatMode === 'one') { audio.currentTime = 0; audio.play().catch(console.error); return; }
-    const next = getNextIndex();
-    if (next !== -1) playTrack(next); else { setStatus('PLAYLIST FINISHED'); seek.value = 0; }
+    if (repeatMode === 'one') { audio.currentTime = 0; startPlayback(); return; }
+    playNext(true);
+});
+audio.addEventListener('error', () => {
+    // Greška usred pesme (npr. isključen disk). Greške pri pokretanju obrađuje startPlayback().
+    if (!playbackConfirmed || !audio.error) return;
+    playbackConfirmed = false;
+    playNext(true);
 });
 seek.addEventListener('input', () => {
-    if (Number.isFinite(audio.duration) && audio.duration > 0) audio.currentTime = seek.value / 100 * audio.duration;
+    if (Number.isFinite(audio.duration) && audio.duration > 0) audio.currentTime = seek.value / 1000 * audio.duration;
 });
 audio.addEventListener('timeupdate', updateTime);
-audio.addEventListener('loadedmetadata', updateTime);
-audio.addEventListener('play', () => setStatus('PLAYING'));
-audio.addEventListener('pause', () => { if (audio.currentTime > 0 && !audio.ended) setStatus('PAUSED'); });
+audio.addEventListener('loadedmetadata', () => { updateTime(); updateWinampInfo(); });
+audio.addEventListener('playing', () => {
+    if (audio.paused) return;
+    playbackConfirmed = true;
+    setPlayback('PLAYING');
+});
+audio.addEventListener('pause', () => {
+    if (playbackState === 'PLAYING' && audio.paused && !audio.ended) setPlayback('PAUSED');
+});
 
+function seekBy(seconds) {
+    if (!Number.isFinite(audio.duration)) return;
+    audio.currentTime = Math.max(0, Math.min(audio.duration, audio.currentTime + seconds));
+}
+function changeVolume(step) {
+    masterEq.value = Number(masterEq.value) + step;
+    applyMasterVolume();
+}
+// Gleda se položaj tastera, pa donji red Z X C V B radi i na srpskoj tastaturi
+// (gde su Y i Z zamenjeni) i na ćirilici.
+const shortcuts = {
+    KeyZ: () => previousButton.click(),
+    KeyX: () => playButton.click(),
+    KeyC: () => pauseButton.click(),
+    KeyV: () => stopButton.click(),
+    KeyB: () => nextButton.click(),
+    KeyL: () => openButton.click(),
+    KeyS: () => shuffleButton.click(),
+    KeyR: () => repeatButton.click(),
+    Space: () => (playbackState === 'PLAYING' ? pauseButton : playButton).click(),
+    KeyD: () => cycleSkinScale(),
+    Delete: removeSelectedTracks,
+    Enter: () => { const [track] = selectedTracks; if (track) playTrack(playlist.indexOf(track)); }
+};
+const repeatingShortcuts = {
+    ArrowLeft: () => seekBy(-5),
+    ArrowRight: () => seekBy(5),
+    ArrowUp: () => changeVolume(2),
+    ArrowDown: () => changeVolume(-2)
+};
+function handleKey(event) {
+    if ($('playlist-modal').classList.contains('visible')) return;
+    if (event.target.closest?.('select, input[type="text"]')) return;
+    if (event.ctrlKey && event.code === 'KeyA') { event.preventDefault(); selectTracks(playlist); return; }
+    if (event.altKey && ['ArrowUp', 'ArrowDown'].includes(event.code)) {
+        event.preventDefault();
+        moveSelected(event.code === 'ArrowUp' ? -1 : 1);
+        return;
+    }
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.target.closest?.('button') && ['Space', 'Enter'].includes(event.code)) return;
+    if (event.target.closest?.('input[type="range"]') && event.code.startsWith('Arrow')) return;
+    const action = repeatingShortcuts[event.code] || (!event.repeat && shortcuts[event.code]);
+    if (!action) return;
+    event.preventDefault();
+    action();
+}
+// Zajedničko ponašanje; poziva se za svaki prozor posebno.
+function bindDocument(target) {
+    // Klik mišem ne ostavlja fokus na dugmetu, pa razmaknica ne ponavlja poslednji klik.
+    target.addEventListener('mousedown', event => {
+        if (event.target.closest('button')) event.preventDefault();
+    });
+    target.addEventListener('pointerup', event => {
+        if (event.target.matches?.('input[type="range"]')) event.target.blur();
+    });
+    target.addEventListener('change', event => {
+        if (event.target.matches('select')) event.target.blur();
+    });
+    target.addEventListener('keydown', handleKey);
+    target.addEventListener('dragover', event => {
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+    });
+    target.addEventListener('drop', event => {
+        event.preventDefault();
+        dropFiles([...(event.dataTransfer?.files || [])]).catch(console.error);
+    });
+}
+
+const dialogTitles = {
+    new: 'NEW PLAYLIST', rename: 'RENAME PLAYLIST', delete: 'DELETE PLAYLIST', clear: 'CLEAR PLAYLIST', preset: 'SAVE EQ PRESET'
+};
 function openPlaylistModal(mode) {
     modalMode = mode;
-    $('playlist-dialog-title').textContent = mode === 'new' ? 'NEW PLAYLIST' : 'RENAME PLAYLIST';
-    $('playlist-name-input').value = mode === 'rename' ? activePlaylist().name : `Playlist ${playlists.length + 1}`;
+    const asking = mode === 'delete' || mode === 'clear';
+    hostModal(mode === 'preset' ? 'equalizer' : 'playlist');
+    $('playlist-dialog-title').textContent = dialogTitles[mode];
+    $('playlist-dialog-text').hidden = !asking;
+    $('playlist-dialog-text').textContent = mode === 'clear'
+        ? `Remove all ${playlist.length} tracks from "${activePlaylist().name}"? Audio files stay on disk.`
+        : `Delete "${activePlaylist().name}" (${playlist.length} tracks)? Audio files stay on disk.`;
+    $('playlist-name-input').hidden = asking;
+    $('playlist-name-input').placeholder = mode === 'preset' ? 'Preset name' : 'Playlist name';
+    $('playlist-save').textContent = mode === 'clear' ? 'CLEAR' : asking ? 'DELETE' : 'SAVE';
+    $('playlist-name-input').value = mode === 'rename' ? activePlaylist().name
+        : mode === 'preset' ? '' : `Playlist ${playlists.length + 1}`;
     $('playlist-modal').classList.add('visible');
     $('playlist-modal').setAttribute('aria-hidden', 'false');
+    if (asking) { $('playlist-cancel').focus(); return; }
     $('playlist-name-input').focus();
     $('playlist-name-input').select();
 }
 function closePlaylistModal() {
     $('playlist-modal').classList.remove('visible');
     $('playlist-modal').setAttribute('aria-hidden', 'true');
+    $('playlist-modal').ownerDocument.activeElement?.blur();
+}
+function createPlaylist(name, tracks = []) {
+    const item = { id: makeId(), name, tracks, currentIndex: -1 };
+    syncActivePlaylist();
+    playlists.push(item);
+    activePlaylistId = item.id;
+    return switchActivePlaylist();
 }
 $('playlist-new').addEventListener('click', () => openPlaylistModal('new'));
 $('playlist-rename').addEventListener('click', () => openPlaylistModal('rename'));
 $('playlist-cancel').addEventListener('click', closePlaylistModal);
 $('playlist-save').addEventListener('click', () => {
+    if (modalMode === 'delete') { closePlaylistModal(); deleteActivePlaylist(); return; }
+    if (modalMode === 'clear') { closePlaylistModal(); removeTracks([...playlist]); return; }
     const name = $('playlist-name-input').value.trim();
     if (!name) { $('playlist-name-input').focus(); return; }
-    if (modalMode === 'new') {
-        const item = { id: makeId(), name, tracks: [], currentIndex: -1 };
-        playlists.push(item);
-        activePlaylistId = item.id;
-        switchActivePlaylist();
-    } else {
+    if (modalMode === 'new') createPlaylist(name);
+    else if (modalMode === 'preset') saveUserPreset(name);
+    else {
         activePlaylist().name = name;
         renderPlaylistSelector(); renderPlaylist(); saveState();
     }
@@ -456,76 +933,64 @@ $('playlist-save').addEventListener('click', () => {
 });
 $('playlist-name-input').addEventListener('keydown', event => {
     if (event.key === 'Enter') $('playlist-save').click();
+});
+$('playlist-modal').addEventListener('keydown', event => {
     if (event.key === 'Escape') closePlaylistModal();
 });
 $('playlist-delete').addEventListener('click', () => {
-    if (playlists.length <= 1) return;
+    if (playlists.length > 1) openPlaylistModal('delete');
+});
+function deleteActivePlaylist() {
     const index = playlists.findIndex(item => item.id === activePlaylistId);
-    ++currentLoadId; audio.pause(); audio.removeAttribute('src'); audio.load();
     playlists.splice(index, 1);
     activePlaylistId = playlists[Math.max(0, index - 1)].id;
     switchActivePlaylist();
-});
+}
 playlistSelect.addEventListener('change', () => {
-    if (playlistSelect.value === activePlaylistId) return;
-    activePlaylistId = playlistSelect.value;
-    switchActivePlaylist();
+    selectPlaylist(playlistSelect.value);
 });
+function selectPlaylist(id) {
+    if (id === activePlaylistId || !playlists.some(item => item.id === id)) return;
+    syncActivePlaylist();
+    activePlaylistId = id;
+    switchActivePlaylist();
+}
 async function switchActivePlaylist() {
-    ++currentLoadId; audio.pause(); audio.removeAttribute('src'); audio.load();
+    clearLoadedTrack();
+    selectedTracks.clear();
     const active = activePlaylist();
     playlist = active.tracks || [];
     currentIndex = Number.isInteger(active.currentIndex) ? active.currentIndex : -1;
     if (currentIndex < 0 || currentIndex >= playlist.length) currentIndex = playlist.length ? 0 : -1;
-    renderPlaylistSelector(); renderPlaylist();
-    trackTitle.textContent = 'VEGGIXAMP CLASSIC';
-    trackTime.textContent = '00:00 / 00:00'; seek.value = 0;
-    if (currentIndex >= 0) await loadTrack(currentIndex);
-    setStatus(playlist.length ? 'PLAYLIST LOADED' : 'PLAYLIST EMPTY');
-    saveState();
+    shuffleOrder.reset(playlist, playlist[currentIndex]);
+    renderPlaylistSelector(); renderPlaylist(); saveState();
+    checkMissingFiles(playlist).then(loadMetadata).catch(console.error);
+    if (!playlist.length) showMessage('PLAYLIST EMPTY');
+    else if (await loadTrack(currentIndex) === 'ok') showMessage('PLAYLIST LOADED');
 }
-function animateVisualizer() {
+const barHeights = visualizerBars.map(() => 2);
+function animateVisualizer(now = 0) {
     requestAnimationFrame(animateVisualizer);
+    if (winampModeEnabled && !skinView) drawWinampClock(now);
     if (!analyser || !frequencyData) return;
     analyser.getByteFrequencyData(frequencyData);
-    const bars = document.querySelectorAll('.visualizer span');
-    bars.forEach((bar, index) => {
-        const start = Math.floor(index * frequencyData.length / bars.length);
-        const end = Math.max(start + 1, Math.floor((index + 1) * frequencyData.length / bars.length));
-        let total = 0;
-        for (let i = start; i < end; i++) total += frequencyData[i];
-        bar.style.height = `${2 + (total / (end - start) / 255) * 27}px`;
+    if (winampModeEnabled) {
+        if (visualizerMode === 'wave') analyser.getByteTimeDomainData(waveData);
+        const spectrum = WinampDisplay.updateSpectrum(frequencyData, winampRanges, now);
+        const picture = { mode: visualizerMode, spectrum, wave: waveData };
+        if (skinView) skinView.draw(picture, now);
+        else winampVisualizer.draw(picture);
+        return;
+    }
+    visualizerRanges.forEach(([start, end], index) => {
+        let peak = 0;
+        for (let i = start; i < end; i++) peak = Math.max(peak, frequencyData[i]);
+        const height = Math.round(2 + peak / 255 * 27);
+        if (height === barHeights[index]) return;
+        barHeights[index] = height;
+        visualizerBars[index].style.height = `${height}px`;
     });
 }
-$('minimize').addEventListener('click', () => window.veggixamp.minimize());
-$('close').addEventListener('click', () => window.veggixamp.close());
-
-async function setWinampMode(enabled, persist = true) {
-    winampModeEnabled = enabled === true;
-
-    document.querySelector('.player')
-        .classList.toggle('winamp-mode', winampModeEnabled);
-
-    winampModeButton.textContent =
-        `WINAMP MODE: ${winampModeEnabled ? 'ON' : 'OFF'}`;
-
-    winampModeButton.setAttribute(
-        'aria-pressed',
-        String(winampModeEnabled)
-    );
-
-    try {
-        await window.veggixamp.setWindowMode(winampModeEnabled);
-    } catch (error) {
-        console.error('Cannot change window mode:', error);
-    }
-
-    if (persist) saveState();
-}
-
-winampModeButton.addEventListener('click', () => {
-    setWinampMode(!winampModeEnabled);
-});
 
 async function restoreState() {
     let saved;
@@ -546,33 +1011,37 @@ async function restoreState() {
     activePlaylistId = playlists.some(item => item.id === saved?.activePlaylistId)
         ? saved.activePlaylistId : playlists[0].id;
     const active = activePlaylist();
-    const valid = await Promise.all(active.tracks.map(async track => {
-        try { await window.veggixamp.getAudioUrl(track.path); return track; } catch { return null; }
-    }));
-    active.tracks = valid.filter(Boolean);
     playlist = active.tracks;
     currentIndex = active.currentIndex >= 0 && active.currentIndex < playlist.length ? active.currentIndex : (playlist.length ? 0 : -1);
+    shuffleOrder.reset(playlist, playlist[currentIndex]);
     shuffleEnabled = saved?.shuffle === true;
     if (['off', 'all', 'one'].includes(saved?.repeat)) repeatMode = saved.repeat;
     const vol = Number(saved?.volume);
     if (Number.isFinite(vol)) masterEq.value = Math.max(0, Math.min(100, vol));
     if (Array.isArray(saved?.equalizer)) {
-        const previousBands = saved.equalizer.length === 5
-            ? saved.equalizer.slice(1) : saved.equalizer;
-        eqControls.forEach((control, i) => {
-            const value = Number(previousBands[i]);
-            if (Number.isFinite(value)) control.input.value = Math.max(-12, Math.min(12, value));
-        });
+        migrateEqualizer(saved.equalizer).forEach((value, i) => { eqControls[i].input.value = value; });
     }
+    equalizerOn = saved?.equalizerOn !== false;
+    if (Number.isFinite(saved?.preamp)) $('eq-preamp').value = saved.preamp;
+    if (Array.isArray(saved?.userPresets)) {
+        userPresets = saved.userPresets.filter(item => typeof item?.name === 'string' && item.bands?.length === 10);
+    }
+    if (['bars', 'wave', 'off'].includes(saved?.visualizerMode)) visualizerMode = saved.visualizerMode;
+    Object.keys(shaded).forEach(name => { shaded[name] = saved?.shaded?.[name] === true; });
+    setAlwaysOnTop(saved?.alwaysOnTop === true);
+    if (typeof saved?.skin?.name === 'string') skinSettings.name = saved.skin.name;
+    skinSettings.enabled = saved?.skin?.enabled === true;
+    if ([1, 2, 3].includes(saved?.skin?.scale)) skinSettings.scale = saved.skin.scale;
+    const savedBalance = Number(saved?.balance);
+    if (Number.isFinite(savedBalance)) balance.value = savedBalance;
+    showRemaining = saved?.showRemaining === true;
+    panels.equalizer = saved?.winampPanels?.equalizer !== false;
+    panels.playlist = saved?.winampPanels?.playlist !== false;
     await setWinampMode(saved?.winampMode === true, false);
     await loadAudioOutputDevices(saved?.audioOutputDeviceId || 'default');
     updateModeButtons(); updateEqualizer(); applyMasterVolume();
     renderPlaylistSelector(); renderPlaylist();
-    if (currentIndex >= 0) { await loadTrack(currentIndex); setStatus('PLAYLIST RESTORED'); }
-    else setStatus('READY TO PLAY');
+    checkMissingFiles(playlist).then(loadMetadata).catch(console.error);
+    if (currentIndex >= 0 && await loadTrack(currentIndex) === 'ok') showMessage('PLAYLIST RESTORED');
     saveState();
 }
-initializeAudioSystem();
-restoreState().catch(error => { console.error('State restoration error:', error); setStatus('RESTORE ERROR'); });
-animateVisualizer();
-console.log('Veggixamp Classic 1.1 initialized');
