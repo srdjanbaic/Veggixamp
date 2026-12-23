@@ -4,8 +4,8 @@ contextBridge.exposeInMainWorld('veggixamp', {
     minimize: () => ipcRenderer.send('window-minimize'),
     close: () => ipcRenderer.send('window-close'),
 
-    setWindowMode: (enabled) =>
-        ipcRenderer.invoke('set-window-mode', enabled === true),
+    setWindowMode: (enabled, panels) =>
+        ipcRenderer.invoke('set-window-mode', enabled === true, panels),
 
     setTrackTitle: (title) =>
         ipcRenderer.send('set-track-title', String(title || '').slice(0, 256)),

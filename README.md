@@ -1,4 +1,4 @@
-# Veggixamp Classic 1.2.2
+# Veggixamp Classic 1.3.0
 
 A lightweight, Winamp-inspired desktop music player for Linux, built with Electron, HTML, CSS and JavaScript.
 
@@ -8,8 +8,10 @@ Veggixamp Classic brings the nostalgic feel of classic desktop music players to 
 
 - Classic retro-inspired music player interface.
 - Normal Mode with the standard player layout.
-- Optional Winamp Mode.
-- Main Player, Equalizer and Playlist in one window.
+- Winamp Mode: compact player, equalizer and playlist stacked in one window.
+- LED time display (click for remaining time), scrolling title and spectrum analyzer with falling peaks.
+- EQ and PL buttons show or hide panels in Winamp Mode.
+- Balance control in Winamp Mode.
 - Audio playback controls.
 - Automatic scrolling to the active playlist track.
 - Audio output device selection with saved preference.
@@ -32,7 +34,7 @@ https://github.com/srdjanbaic/Veggixamp/releases/latest
 
 Download the AMD64 package and install it:
 
-    sudo apt install "./Veggixamp Classic-1.2.2-amd64.deb"
+    sudo apt install "./Veggixamp Classic-1.3.0-amd64.deb"
 
 Launch Veggixamp Classic from the application menu.
 
@@ -44,8 +46,8 @@ To uninstall:
 
 Download the x86_64 AppImage:
 
-    chmod +x "Veggixamp Classic-1.2.2-x86_64.AppImage"
-    ./Veggixamp\ Classic-1.2.2-x86_64.AppImage
+    chmod +x "Veggixamp Classic-1.3.0-x86_64.AppImage"
+    ./Veggixamp\ Classic-1.3.0-x86_64.AppImage
 
 On Debian 13, FUSE support may be required:
 
@@ -76,6 +78,20 @@ Build Linux packages:
 
 Packages are generated in the dist directory.
 
+## Keyboard shortcuts
+
+Letter shortcuts follow the physical key position, so they also work on Serbian and Cyrillic layouts.
+
+| Key | Action |
+|---|---|
+| Z X C V B | Previous, Play, Pause, Stop, Next |
+| Space | Play / Pause |
+| Left / Right | Seek 5 seconds |
+| Up / Down | Volume |
+| L | Add files |
+| S / R | Shuffle / Repeat |
+| Enter / Delete | Play / Remove selected track |
+
 ## Technology
 
 - HTML5
@@ -91,4 +107,4 @@ MIT
 
 ---
 
-Veggixamp Classic 1.2.2 — A classic music player inspired by Winamp, built for Linux.
+Veggixamp Classic 1.3.0 — A classic music player inspired by Winamp, built for Linux.

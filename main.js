@@ -4,6 +4,10 @@ const path = require('path');
 const fs = require('fs/promises');
 const { pathToFileURL } = require('url');
 
+// Iste mere koristi i Winamp Mode u src/css/player.css (--wa-*).
+const NORMAL_SIZE = { width: 720, height: 340 };
+const WINAMP_SIZE = { width: 460, main: 172, equalizer: 124, playlist: 256 };
+
 let playerWindow;
 
 function createPlayer() {
@@ -47,20 +51,26 @@ app.whenReady().then(() => {
         playerWindow.setTitle(title.slice(0, 256));
     });
 
-    ipcMain.handle('set-window-mode', (event, enabled) => {
+    ipcMain.handle('set-window-mode', (event, enabled, panels) => {
         if (typeof enabled !== 'boolean' || !playerWindow) return false;
 
+        let width = NORMAL_SIZE.width;
+        let height = NORMAL_SIZE.height;
+
         if (enabled) {
-            playerWindow.setMinimumSize(720, 500);
-            playerWindow.setMaximumSize(720, 500);
-            playerWindow.setResizable(false);
-            playerWindow.setSize(720, 500);
-        } else {
-            playerWindow.setMinimumSize(720, 340);
-            playerWindow.setMaximumSize(720, 340);
-            playerWindow.setResizable(false);
-            playerWindow.setSize(720, 340);
+            width = WINAMP_SIZE.width;
+            height = WINAMP_SIZE.main;
+            if (panels?.equalizer !== false) height += WINAMP_SIZE.equalizer;
+            if (panels?.playlist !== false) height += WINAMP_SIZE.playlist;
         }
+
+        // Najpre se oslobađaju granice, inače stara veličina može da blokira novu.
+        playerWindow.setMinimumSize(1, 1);
+        playerWindow.setMaximumSize(4096, 4096);
+        playerWindow.setSize(width, height);
+        playerWindow.setMinimumSize(width, height);
+        playerWindow.setMaximumSize(width, height);
+        playerWindow.setResizable(false);
 
         return true;
     });

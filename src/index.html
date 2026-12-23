@@ -30,25 +30,39 @@
             </div>
             <div class="status">READY TO PLAY</div>
         </div>
+        <div class="wa-lcd wa-only">
+            <span class="wa-state" id="wa-state">■</span>
+            <canvas id="wa-time" width="118" height="30" title="Click: elapsed / remaining time"></canvas>
+            <canvas id="wa-visualizer" width="150" height="29"></canvas>
+        </div>
+        <div class="wa-marquee wa-only" id="wa-marquee"><span></span></div>
+        <div class="wa-meta wa-only">
+            <span><b id="wa-kbps">---</b> KBPS</span>
+            <span><b id="wa-format">---</b></span>
+            <span><b id="wa-position">0/0</b> TRACK</span>
+        </div>
         <div class="seek-container">
             <input type="range" id="seek" min="0" max="1000" value="0">
         </div>
         <div class="controls">
-            <button id="previous">|◀</button>
-            <button id="play">▶</button>
-            <button id="pause">Ⅱ</button>
-            <button id="stop">■</button>
-            <button id="next">▶|</button>
-            <button id="open">OPEN</button>
+            <button id="previous" title="Previous (Z)">|◀</button>
+            <button id="play" title="Play (X)">▶</button>
+            <button id="pause" title="Pause (C)">Ⅱ</button>
+            <button id="stop" title="Stop (V)">■</button>
+            <button id="next" title="Next (B)">▶|</button>
+            <button id="open" title="Add files (L)">OPEN</button>
         </div>
         <div class="bottom-bar">
             <span id="app-version">VEGGIXAMP</span>
             <span id="volume-label">VOL 75%</span>
-            <input type="range" id="volume" min="0" max="100" value="75">
+            <input type="range" id="volume" min="0" max="100" value="75" title="Volume">
+            <input type="range" id="balance" class="wa-only" min="-100" max="100" value="0" title="Balance (double-click: center)">
+            <button id="toggle-eq" class="wa-only wa-toggle" title="Show / hide equalizer">EQ</button>
+            <button id="toggle-playlist" class="wa-only wa-toggle" title="Show / hide playlist">PL</button>
         </div>
         <div class="mode-controls">
-            <button id="shuffle">SHUFFLE: OFF</button>
-            <button id="repeat">REPEAT: OFF</button>
+            <button id="shuffle" title="Shuffle (S)">SHUFFLE: OFF</button>
+            <button id="repeat" title="Repeat (R)">REPEAT: OFF</button>
         </div>
 
         <section class="info-panel">
@@ -87,14 +101,19 @@
             <div class="playlist-items" id="playlist-items">
                 <div class="empty-playlist">PLAYLIST IS EMPTY</div>
             </div>
+            <div class="wa-footer wa-only" id="wa-footer">
+                <button id="wa-add" title="Add files (L)">ADD</button>
+                <button id="wa-remove" title="Remove selected track (Delete)">REM</button>
+            </div>
         </div>
         <div class="equalizer">
             <div class="equalizer-header">
-                <span>MASTER VOLUME + 4-BAND EQ</span>
+                <span class="normal-only">MASTER VOLUME + 4-BAND EQ</span>
+                <span class="wa-only">EQUALIZER</span>
                 <button id="eq-reset">RESET</button>
             </div>
             <div class="eq-bands">
-                <div class="eq-band">
+                <div class="eq-band normal-only">
                     <input type="range" id="eq-master" min="0" max="100" value="75" step="1">
                     <span class="eq-value" id="eq-value-master">75%</span>
                     <label for="eq-master">VOL</label>
@@ -137,6 +156,7 @@
     <audio id="audio"></audio>
 </div>
 <script src="js/lib.js"></script>
+<script src="js/winamp-display.js"></script>
 <script src="js/player.js"></script>
 </body>
 </html>
