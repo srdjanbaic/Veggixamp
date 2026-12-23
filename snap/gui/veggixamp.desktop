@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Veggixamp Classic
+Comment=Classic desktop music player with skins and equalizer
+Exec=veggixamp %U
+Icon=${SNAP}/meta/gui/icon.png
+Terminal=false
+Type=Application
+StartupWMClass=veggixamp
+MimeType=audio/mpeg;audio/x-wav;audio/ogg;audio/x-vorbis+ogg;audio/x-opus+ogg;audio/flac;audio/mp4;audio/aac;audio/x-mpegurl;
+Categories=AudioVideo;Audio;Player;

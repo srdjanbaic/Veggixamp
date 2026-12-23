@@ -1,0 +1,64 @@
+name: veggixamp
+title: Veggixamp Classic
+adopt-info: veggixamp
+summary: Classic desktop music player with skins, equalizer and playlists
+description: |
+  Veggixamp Classic is a retro-style music player for the Linux desktop.
+
+  - Player, equalizer and playlist windows that snap together
+  - Classic .wsz skins and an original built-in skin
+  - 10-band equalizer with preamp, presets and a response curve
+  - Multiple playlists, M3U import and export, drag and drop
+  - Titles, artists and durations from audio tags
+  - MP3, FLAC, OGG, OPUS, M4A, AAC and WAV
+
+  To play music from USB drives and other disks, allow access once:
+
+      sudo snap connect veggixamp:removable-media
+license: MIT
+contact: srdjan.baic@outlook.com
+website: https://github.com/srdjanbaic/Veggixamp
+source-code: https://github.com/srdjanbaic/Veggixamp
+issues: https://github.com/srdjanbaic/Veggixamp/issues
+
+base: core24
+grade: stable
+confinement: strict
+compression: lzo
+platforms:
+  amd64:
+
+apps:
+  veggixamp:
+    # Snap already isolates the app; Chromium's own sandbox cannot run inside it.
+    # X11 is required for moving and snapping the separate windows.
+    command: app/veggixamp --no-sandbox --ozone-platform=x11
+    extensions: [gnome]
+    environment:
+      DISABLE_WAYLAND: "1"
+      TMPDIR: $XDG_RUNTIME_DIR
+    plugs:
+      - audio-playback
+      - browser-support
+      - home
+      - network
+      - removable-media
+
+parts:
+  veggixamp:
+    plugin: nil
+    source: .
+    build-snaps:
+      - node/22/stable
+    stage-packages:
+      - libnspr4
+      - libnss3
+      - libxss1
+    override-build: |
+      export ELECTRON_GET_USE_PROXY=1
+      craftctl set version="$(node -p "require('./package.json').version")"
+      npm ci
+      npx electron-builder --linux dir --x64 --publish never
+      mkdir -p "$CRAFT_PART_INSTALL/app"
+      cp -a dist/linux-unpacked/. "$CRAFT_PART_INSTALL/app/"
+      rm -f "$CRAFT_PART_INSTALL/app/chrome-sandbox"

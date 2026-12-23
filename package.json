@@ -4,6 +4,10 @@
   "version": "2.0.0",
   "description": "Classic desktop music player inspired by Winamp",
   "homepage": "https://github.com/srdjanbaic/Veggixamp",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/srdjanbaic/Veggixamp.git"
+  },
   "author": {
     "name": "Veggixamp",
     "email": "srdjan.baic@outlook.com"
